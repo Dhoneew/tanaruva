@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   TANARUVA DESIGN TOKENS (Diekstrak 100% dari FigCraft Tanaruva_UI)
+   Aturan ketat:
+   - TANPA putih murni atau hitam murni (gunakan #FFFBF5 & #11120D)
+   - Kartu & input borderless dengan bayangan lembut (soft shadow)
+   - Tipografi terkunci: Poppins (Display/Heading) + Inter (UI/Body)
+   - Grid jarak kelipatan 4pt / 8pt
+   ========================================================================== */
+
+:root {
+  --tanaruva-canvas: #e5ecdd;
+  --tanaruva-canvas-warm: #fafbf5;
+  --tanaruva-surface: #fffbf5;
+  --tanaruva-surface-soft: #f1efe6;
+  --tanaruva-surface-sage: #edf2e6;
+  --tanaruva-surface-row: #f5f6f0;
+  --tanaruva-divider: #e6e4da;
+
+  --tanaruva-ink: #11120d;
+  --tanaruva-ink-muted: #4b5e46;
+  --tanaruva-ink-subtle: #5a5e52;
+  --tanaruva-ink-on-dark: #fffbf5;
+  --tanaruva-ink-on-dark-muted: #cbe0c2;
+
+  --tanaruva-forest: #1e4d16;
+  --tanaruva-forest-deep: #15390f;
+  --tanaruva-leaf: #4a8f2c;
+  --tanaruva-sage: #dceec9;
+  --tanaruva-lime: #bfd931;
+  --tanaruva-lime-tint: #f1f7d6;
+  --tanaruva-lime-soft: #dceb96;
+
+  --tanaruva-aman-bg: #e5ecdd;
+  --tanaruva-aman-soft: #eaf4e4;
+  --tanaruva-aman-text: #1e4d16;
+
+  --tanaruva-waspada-bg: #fef7d6;
+  --tanaruva-waspada-soft: #fff6cc;
+  --tanaruva-waspada-accent: #ffd62f;
+  --tanaruva-waspada-text: #7a5800;
+
+  --tanaruva-penuh-bg: #fce8e6;
+  --tanaruva-penuh-soft: #ffe3dc;
+  --tanaruva-penuh-text: #a82014;
+  --tanaruva-danger: #a82014;
+  --tanaruva-danger-bright: #c42b1c;
+
+  --tanaruva-netral-bg: #ecefe6;
+  --tanaruva-netral-text: #4b5e46;
+
+  --tanaruva-shadow-card: 0 10px 28px -4px rgba(17, 18, 13, 0.115);
+  --tanaruva-shadow-card-sm: 0 8px 24px -2px rgba(17, 18, 13, 0.08);
+  --tanaruva-shadow-modal: 0 14px 34px 0 rgba(17, 18, 13, 0.14);
+  --tanaruva-shadow-popover: 0 12px 32px 0 rgba(17, 18, 13, 0.135);
+  --tanaruva-shadow-btn: 0 4px 14px -2px rgba(17, 18, 13, 0.105);
+  --tanaruva-shadow-tooltip: 0 6px 16px -2px rgba(17, 18, 13, 0.24);
+}
+
+@theme inline {
+  /* Warna permukaan & latar */
+  --color-canvas: var(--tanaruva-canvas);
+  --color-canvas-warm: var(--tanaruva-canvas-warm);
+  --color-surface: var(--tanaruva-surface);
+  --color-surface-soft: var(--tanaruva-surface-soft);
+  --color-surface-sage: var(--tanaruva-surface-sage);
+  --color-surface-row: var(--tanaruva-surface-row);
+  --color-divider: var(--tanaruva-divider);
+
+  /* Warna teks */
+  --color-ink: var(--tanaruva-ink);
+  --color-ink-muted: var(--tanaruva-ink-muted);
+  --color-ink-subtle: var(--tanaruva-ink-subtle);
+  --color-ink-on-dark: var(--tanaruva-ink-on-dark);
+  --color-ink-on-dark-muted: var(--tanaruva-ink-on-dark-muted);
+
+  /* Warna merek hijau Tanaruva */
+  --color-forest: var(--tanaruva-forest);
+  --color-forest-deep: var(--tanaruva-forest-deep);
+  --color-leaf: var(--tanaruva-leaf);
+  --color-sage: var(--tanaruva-sage);
+  --color-lime: var(--tanaruva-lime);
+  --color-lime-tint: var(--tanaruva-lime-tint);
+  --color-lime-soft: var(--tanaruva-lime-soft);
+
+  /* Warna semantik status */
+  --color-aman-bg: var(--tanaruva-aman-bg);
+  --color-aman-soft: var(--tanaruva-aman-soft);
+  --color-aman-text: var(--tanaruva-aman-text);
+
+  --color-waspada-bg: var(--tanaruva-waspada-bg);
+  --color-waspada-soft: var(--tanaruva-waspada-soft);
+  --color-waspada-accent: var(--tanaruva-waspada-accent);
+  --color-waspada-text: var(--tanaruva-waspada-text);
+
+  --color-penuh-bg: var(--tanaruva-penuh-bg);
+  --color-penuh-soft: var(--tanaruva-penuh-soft);
+  --color-penuh-text: var(--tanaruva-penuh-text);
+  --color-danger: var(--tanaruva-danger);
+  --color-danger-bright: var(--tanaruva-danger-bright);
+
+  --color-netral-bg: var(--tanaruva-netral-bg);
+  --color-netral-text: var(--tanaruva-netral-text);
+
+  /* Tipografi */
+  --font-display: var(--font-poppins), "Poppins", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* Radius sudut */
+  --radius-inner: 12px;
+  --radius-input: 14px;
+  --radius-card: 20px;
+  --radius-modal: 24px;
+  --radius-panel: 28px;
+  --radius-pill: 9999px;
+
+  /* Bayangan lembut (tanpa stroke) */
+  --shadow-card: var(--tanaruva-shadow-card);
+  --shadow-card-sm: var(--tanaruva-shadow-card-sm);
+  --shadow-modal: var(--tanaruva-shadow-modal);
+  --shadow-popover: var(--tanaruva-shadow-popover);
+  --shadow-btn: var(--tanaruva-shadow-btn);
+  --shadow-tooltip: var(--tanaruva-shadow-tooltip);
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--tanaruva-canvas);
+  color: var(--tanaruva-ink);
+  font-family: var(--font-inter), "Inter", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-poppins), "Poppins", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* Angka luas, harga, dan rasio wajib tabular agar lurus vertikal */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring aksesibel (WCAG AA) */
+:focus-visible {
+  outline: 2px solid var(--tanaruva-forest);
+  outline-offset: 2px;
+}
+
+/* Shimmer halus untuk Skeleton Loading (layar 08 & 09 FigCraft) */
+@keyframes tanaruva-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--tanaruva-divider) 25%,
+    var(--tanaruva-surface-soft) 50%,
+    var(--tanaruva-divider) 75%
+  );
+  background-size: 200% 100%;
+  animation: tanaruva-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--tanaruva-divider);
+  }
+}
