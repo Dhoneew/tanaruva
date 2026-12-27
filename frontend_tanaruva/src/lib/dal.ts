@@ -122,7 +122,7 @@ export const getSession = cache(async (): Promise<TanaruvaSession | null> => {
   const res = await backendFetch<{ user: BackendPublicUser }>("/api/auth/me", {
     token: rawToken,
     noStore: true,
-    timeoutMs: 5000,
+    timeoutMs: 12000,
   });
 
   if (!res.ok || !res.data?.user || !VALID_ROLES.has(res.data.user.role)) {

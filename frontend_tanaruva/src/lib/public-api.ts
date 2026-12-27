@@ -118,7 +118,7 @@ export async function fetchRingkasanPanganLive(): Promise<RingkasanPanganData> {
 
   const res = await backendFetch<BackendRingkasanPayload>(
     "/api/peta-pangan/ringkasan",
-    { noStore: false, timeoutMs: 3000 }
+    { noStore: false, timeoutMs: 8000 }
   );
 
   if (!res.ok) {
@@ -169,7 +169,7 @@ export async function fetchKecamatanListLive(): Promise<KecamatanPanganData[]> {
 
   const res = await backendFetch<BackendKecamatanItem[]>(
     "/api/peta-pangan/kecamatan",
-    { noStore: false, timeoutMs: 3000 }
+    { noStore: false, timeoutMs: 8000 }
   );
 
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
@@ -225,7 +225,7 @@ export async function fetchPustakaListLive(): Promise<PanduanPustaka[]> {
 
   const res = await backendFetch<BackendPustakaItem[]>("/api/pustaka-tani", {
     noStore: false,
-    timeoutMs: 3000,
+    timeoutMs: 8000,
   });
 
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
@@ -246,7 +246,7 @@ export async function fetchPustakaBySlugLive(
 
   const res = await backendFetch<BackendPustakaItem>(
     `/api/pustaka-tani/${encodeURIComponent(slug)}`,
-    { noStore: false, timeoutMs: 3000 }
+    { noStore: false, timeoutMs: 8000 }
   );
 
   if (res.ok && res.data) {

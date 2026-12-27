@@ -90,7 +90,7 @@ export async function backendFetch<T>(
     const fetchInit: RequestInit = {
       method: options.method ?? "GET",
       headers,
-      signal: AbortSignal.timeout(options.timeoutMs ?? 4500),
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
     };
 
     if (options.body !== undefined) {
@@ -133,7 +133,7 @@ export async function backendFetch<T>(
       status: 503,
       code: "BACKEND_UNAVAILABLE",
       message:
-        "Layanan backend Tanaruva belum terhubung. Pastikan server backend aktif di port 5000.",
+        "Layanan backend Tanaruva sedang tidak dapat dijangkau. Coba muat ulang beberapa saat lagi.",
       networkError: true,
     };
   }
