@@ -5,9 +5,9 @@ import { ChevronDown } from "lucide-react";
 import { motion } from "framer-motion";
 import {
   DrawRuleLine,
-  TM_EASE,
-  TM_EASE_OUT,
-} from "@/components/motion/TegalMentariMotion";
+  PUBLIC_EASE,
+  PUBLIC_EASE_OUT,
+} from "@/components/motion/PublicMotion";
 import { FAQ_BERANDA } from "@/lib/public-data";
 
 export function FaqAccordion() {
@@ -40,7 +40,7 @@ export function FaqAccordion() {
                 </span>
                 <motion.span
                   animate={{ rotate: isOpen ? 180 : 0 }}
-                  transition={{ duration: 0.42, ease: TM_EASE }}
+                  transition={{ duration: 0.42, ease: PUBLIC_EASE }}
                   className={[
                     "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-300",
                     isOpen
@@ -65,7 +65,7 @@ export function FaqAccordion() {
                       opacity: isOpen ? 1 : 0,
                       y: isOpen ? 0 : -8,
                     }}
-                    transition={{ duration: 0.36, ease: TM_EASE_OUT }}
+                    transition={{ duration: 0.36, ease: PUBLIC_EASE_OUT }}
                     className="pt-2 pb-1 text-sm leading-relaxed text-ink-muted"
                   >
                     {item.jawab}

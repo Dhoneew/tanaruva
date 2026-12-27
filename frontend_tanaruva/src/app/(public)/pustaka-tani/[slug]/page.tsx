@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { StatusBadge, buttonVariants } from "@/components/ui";
+import { fetchPustakaBySlugLive } from "@/lib/public-api";
 import { PANDUAN_PUSTAKA_TANI } from "@/lib/public-data";
 
 interface PanduanDetailPageProps {
@@ -20,7 +21,7 @@ export async function generateMetadata({
   params,
 }: PanduanDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const guide = PANDUAN_PUSTAKA_TANI.find((item) => item.slug === slug);
+  const guide = await fetchPustakaBySlugLive(slug);
 
   if (!guide) {
     return {
@@ -41,7 +42,7 @@ export default async function PanduanDetailPage({
   params,
 }: PanduanDetailPageProps) {
   const { slug } = await params;
-  const guide = PANDUAN_PUSTAKA_TANI.find((item) => item.slug === slug);
+  const guide = await fetchPustakaBySlugLive(slug);
 
   if (!guide) {
     notFound();

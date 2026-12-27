@@ -17,20 +17,28 @@ import {
   type PanduanPustaka,
 } from "@/lib/public-data";
 
-const KOMODITAS_LIST = [
-  "Semua",
-  ...Array.from(new Set(PANDUAN_PUSTAKA_TANI.map((p) => p.komoditas))),
-];
+interface PustakaCatalogProps {
+  guides?: PanduanPustaka[];
+}
 
-export function PustakaCatalog() {
+export function PustakaCatalog({
+  guides = PANDUAN_PUSTAKA_TANI,
+}: PustakaCatalogProps) {
   const [search, setSearch] = React.useState("");
   const [selectedKategori, setSelectedKategori] = React.useState<string>("Semua");
   const [selectedKomoditas, setSelectedKomoditas] =
     React.useState<string>("Semua");
 
+  const items = guides.length > 0 ? guides : PANDUAN_PUSTAKA_TANI;
+
+  const komoditasList = React.useMemo(
+    () => ["Semua", ...Array.from(new Set(items.map((p) => p.komoditas)))],
+    [items]
+  );
+
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return PANDUAN_PUSTAKA_TANI.filter((item: PanduanPustaka) => {
+    return items.filter((item: PanduanPustaka) => {
       const matchKat =
         selectedKategori === "Semua" || item.kategori === selectedKategori;
       const matchKom =
@@ -43,7 +51,7 @@ export function PustakaCatalog() {
         item.kategori.toLowerCase().includes(q);
       return matchKat && matchKom && matchSearch;
     });
-  }, [search, selectedKategori, selectedKomoditas]);
+  }, [search, selectedKategori, selectedKomoditas, items]);
 
   const resetFilters = () => {
     setSearch("");
@@ -94,7 +102,7 @@ export function PustakaCatalog() {
               value={selectedKomoditas}
               onChange={setSelectedKomoditas}
               menuMinWidth={210}
-              options={KOMODITAS_LIST.map((kom) => ({
+              options={komoditasList.map((kom) => ({
                 value: kom,
                 label: kom,
               }))}
@@ -136,7 +144,7 @@ export function PustakaCatalog() {
                   : "bg-surface text-ink shadow-card-sm hover:bg-surface-soft",
               ].join(" ")}
             >
-              {kat === "Semua" ? `Semua (${PANDUAN_PUSTAKA_TANI.length})` : kat}
+              {kat === "Semua" ? `Semua (${items.length})` : kat}
             </button>
           );
         })}

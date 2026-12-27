@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { TabelWilayahMalang } from "@/components/public/TabelWilayahMalang";
+import { MapSkeleton } from "@/components/ui";
+import { fetchKecamatanListLive } from "@/lib/public-api";
 
 export const metadata: Metadata = {
   title: "Mode Tabel Wilayah — Daftar Kuota 33 Kecamatan",
@@ -10,10 +13,17 @@ export const metadata: Metadata = {
   },
 };
 
+async function TabelWilayahContent() {
+  const kecamatanList = await fetchKecamatanListLive();
+  return <TabelWilayahMalang kecamatanList={kecamatanList} />;
+}
+
 export default function PetaPanganTabelPage() {
   return (
     <main className="flex flex-1 flex-col bg-canvas">
-      <TabelWilayahMalang />
+      <Suspense fallback={<MapSkeleton />}>
+        <TabelWilayahContent />
+      </Suspense>
     </main>
   );
 }

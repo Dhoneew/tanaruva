@@ -12,7 +12,7 @@ import {
   useSpring,
 } from "framer-motion";
 import { SlidingPill } from "@/components/motion/TanaruvaMotion";
-import { TM_EASE_OUT } from "@/components/motion/TegalMentariMotion";
+import { PUBLIC_EASE_OUT } from "@/components/motion/PublicMotion";
 import { buttonVariants } from "@/components/ui";
 
 const NAV_EASE = [0.22, 1, 0.36, 1] as const;
@@ -351,7 +351,7 @@ export function PublicNavbar() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.24, ease: TM_EASE_OUT }}
+            transition={{ duration: 0.24, ease: PUBLIC_EASE_OUT }}
             className="pointer-events-auto absolute top-[76px] right-4 left-4 rounded-[24px] bg-surface p-5 shadow-modal md:hidden"
           >
             <ul className="flex flex-col gap-1.5">

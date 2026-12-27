@@ -48,6 +48,14 @@ export function Toast({
 }: ToastProps) {
   const meta = DEFAULT_BADGE[variant];
 
+  React.useEffect(() => {
+    if (!open || inline || variant === "error") return;
+    const timer = window.setTimeout(() => {
+      onClose();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [open, inline, variant, onClose]);
+
   const card = (
     <div
       role={variant === "error" ? "alert" : "status"}
@@ -96,7 +104,7 @@ export function Toast({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.97 }}
           transition={{ duration: 0.3, ease: BACK }}
-          className="fixed right-4 bottom-4 z-50 w-[calc(100%-2rem)] max-w-[440px] sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-4 z-[80] w-[calc(100%-2rem)] max-w-[440px] sm:right-6 sm:bottom-6"
         >
           {card}
         </motion.div>

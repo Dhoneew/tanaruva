@@ -1,6 +1,7 @@
 import { createSafeActionClient } from "next-safe-action";
 import { getSession } from "@/lib/dal";
-import type { UserRole } from "@/lib/mock-data";
+import type { UserRole } from "@/lib/domain";
+import { reportError } from "@/lib/telemetry";
 
 export class TanaruvaActionError extends Error {
   constructor(message: string) {
@@ -20,7 +21,7 @@ export const actionClient = createSafeActionClient({
       return error.message;
     }
 
-    console.error("[Tanaruva][SafeActionError]", error);
+    reportError("SafeActionError", error);
     return "Terjadi kendala saat memproses permintaan. Silakan coba beberapa saat lagi.";
   },
 });

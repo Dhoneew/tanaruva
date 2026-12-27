@@ -6,11 +6,10 @@ import Link from "next/link";
 import { ArrowLeft, Lock, Mail, User } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui";
 import {
-  googleAuthAction,
   registerAccountAction,
   type AuthFormState,
 } from "@/lib/auth-actions";
-import { GoogleIcon } from "./GoogleIcon";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 
 const INITIAL_STATE: AuthFormState = { status: "idle" };
 
@@ -187,16 +186,7 @@ export function DaftarForm({ peranAwal }: { peranAwal?: string }) {
               <span className="h-px flex-1 bg-divider" />
             </div>
 
-            <form action={googleAuthAction}>
-              <input type="hidden" name="mode" value="daftar" />
-              {peranAwal ? (
-                <input type="hidden" name="peranAwal" value={peranAwal} />
-              ) : null}
-              <Button type="submit" variant="secondary" size="lg" fullWidth>
-                <GoogleIcon className="h-4 w-4" />
-                Daftar dengan Google
-              </Button>
-            </form>
+            <GoogleSignInButton mode="daftar" peranAwal={peranAwal} />
           </div>
         </section>
 

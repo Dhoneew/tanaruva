@@ -2,15 +2,13 @@
 
 import * as React from "react";
 import { Button, StatusBadge, Toast } from "@/components/ui";
-import {
-  simpanProfilPetaniAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
-import type { DemoProfile } from "@/lib/mock-data";
+import { simpanProfilPetaniAction } from "@/lib/actions/petani-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
+import type { UserProfile } from "@/lib/domain";
 
 const INITIAL_STATE: DasborActionState = { status: "idle" };
 
-export function ProfilPetaniClient({ profile }: { profile: DemoProfile }) {
+export function ProfilPetaniClient({ profile }: { profile: UserProfile }) {
   const [state, formAction, isPending] = React.useActionState(
     simpanProfilPetaniAction,
     INITIAL_STATE

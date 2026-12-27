@@ -9,10 +9,10 @@ import {
   Toast,
   type ToastVariant,
 } from "@/components/ui";
-import { simpanKebutuhanPratanamAction } from "@/lib/dasbor-actions";
-import { formatAngkaId, formatRupiah } from "@/lib/mock-data";
+import { simpanKebutuhanPratanamAction } from "@/lib/actions/mitra-actions";
+import { formatAngkaId, formatRupiah } from "@/lib/domain";
 
-interface KebutuhanItem {
+export interface KebutuhanItem {
   id: string;
   komoditas: string;
   grade: "A" | "B" | "Campur";
@@ -23,41 +23,14 @@ interface KebutuhanItem {
   status: "Aktif" | "Menyimpan...";
 }
 
-const INITIAL_KEBUTUHAN: KebutuhanItem[] = [
-  {
-    id: "kb-01",
-    komoditas: "Kubis Dataran Tinggi",
-    grade: "A",
-    volumeTon: 42,
-    hargaTargetPerKg: 13094,
-    wilayahPrioritas: "Pujon & Poncokusumo",
-    periodeKirim: "Februari 2027",
-    status: "Aktif",
-  },
-  {
-    id: "kb-02",
-    komoditas: "Kentang Granola",
-    grade: "A",
-    volumeTon: 25,
-    hargaTargetPerKg: 16500,
-    wilayahPrioritas: "Pujon & Ngantang",
-    periodeKirim: "Januari 2027",
-    status: "Aktif",
-  },
-  {
-    id: "kb-03",
-    komoditas: "Bawang Merah",
-    grade: "B",
-    volumeTon: 10,
-    hargaTargetPerKg: 25500,
-    wilayahPrioritas: "Dau & Kepanjen",
-    periodeKirim: "Januari 2027",
-    status: "Aktif",
-  },
-];
-
-export function KebutuhanPratanamClient() {
-  const [items, setItems] = React.useState<KebutuhanItem[]>(INITIAL_KEBUTUHAN);
+export function KebutuhanPratanamClient({
+  initialKebutuhan = [],
+  isVerified = true,
+}: {
+  initialKebutuhan?: KebutuhanItem[];
+  isVerified?: boolean;
+}) {
+  const [items, setItems] = React.useState<KebutuhanItem[]>(initialKebutuhan);
   const [optimisticItems, addOptimisticItem] = React.useOptimistic(
     items,
     (state: KebutuhanItem[], incoming: KebutuhanItem) => {
@@ -70,7 +43,6 @@ export function KebutuhanPratanamClient() {
   );
 
   const [editing, setEditing] = React.useState<KebutuhanItem | null>(null);
-  const [emptyPreview, setEmptyPreview] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [toast, setToast] = React.useState<{
@@ -105,7 +77,10 @@ export function KebutuhanPratanamClient() {
         status: "Menyimpan...",
       });
 
-      const res = await simpanKebutuhanPratanamAction(payload);
+      const res = await simpanKebutuhanPratanamAction({
+        ...(editing ? { id: editing.id } : {}),
+        ...payload,
+      });
 
       if (res.status === "error") {
         setFieldErrors(res.fieldErrors ?? {});
@@ -118,8 +93,9 @@ export function KebutuhanPratanamClient() {
         return;
       }
 
+      const persistedId = res.data?.id ? String(res.data.id) : tempId;
       const savedItem: KebutuhanItem = {
-        id: tempId,
+        id: persistedId,
         ...payload,
         status: "Aktif",
       };
@@ -130,7 +106,6 @@ export function KebutuhanPratanamClient() {
           : [savedItem, ...prev]
       );
       setEditing(null);
-      setEmptyPreview(false);
       form.reset();
 
       setToast({
@@ -142,7 +117,7 @@ export function KebutuhanPratanamClient() {
     });
   };
 
-  const visibleItems = emptyPreview ? [] : optimisticItems;
+  const visibleItems = optimisticItems;
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,14 +131,22 @@ export function KebutuhanPratanamClient() {
             menyelaraskan jadwal tanamnya.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setEmptyPreview((prev) => !prev)}
-        >
-          {emptyPreview ? "Tampilkan Daftar Aktif" : "Pratinjau Empty State"}
-        </Button>
       </div>
+
+      {!isVerified ? (
+        <div
+          role="status"
+          className="rounded-[20px] bg-waspada-soft p-5 shadow-card-sm"
+        >
+          <p className="font-display text-sm font-bold text-waspada-text">
+            Menunggu Verifikasi Akun Mitra Serap oleh DTPHP
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-ink">
+            Publikasi kebutuhan pratanam baru akan terbuka otomatis setelah
+            Pemantau DTPHP menyetujui akun usaha Anda.
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Daftar Kebutuhan Pratanam (useOptimistic) */}
@@ -172,7 +155,7 @@ export function KebutuhanPratanamClient() {
             <div className="flex flex-col items-start gap-4 rounded-[24px] bg-surface p-8 shadow-card">
               <IconKebutuhanPratanam size={48} />
               <StatusBadge tone="aman" size="sm">
-                EMPTY STATE · MITRA SERAP
+                KEBUTUHAN PRATANAM
               </StatusBadge>
               <h2 className="font-display text-xl font-bold text-ink">
                 Belum Ada Kebutuhan Pratanam Aktif
@@ -185,7 +168,6 @@ export function KebutuhanPratanamClient() {
                 variant="primary"
                 size="md"
                 onClick={() => {
-                  setEmptyPreview(false);
                   document.getElementById("kb-komoditas")?.focus();
                 }}
               >
@@ -387,6 +369,12 @@ export function KebutuhanPratanamClient() {
                 type="submit"
                 variant="primary"
                 size="lg"
+                disabled={!isVerified}
+                title={
+                  !isVerified
+                    ? "Aktif setelah akun Mitra Serap disetujui Pemantau DTPHP"
+                    : undefined
+                }
                 isLoading={isPending}
                 loadingLabel="Menyimpan..."
               >

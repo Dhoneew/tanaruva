@@ -4,49 +4,68 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, LogOut } from "lucide-react";
 import { motion } from "framer-motion";
-import { EXPO, SlidingPill } from "@/components/motion/TanaruvaMotion";
+import { EXPO } from "@/components/motion/TanaruvaMotion";
 import { StatusBadge } from "@/components/ui";
-import { switchDemoRoleAction } from "@/lib/auth-actions";
-import type { DemoProfile, UserRole } from "@/lib/mock-data";
+import type { UserProfile } from "@/lib/domain";
 import { ROLE_NAV_CONFIG } from "./nav-config";
 
 interface ProfilePopoverProps {
-  profile: DemoProfile;
+  profile: UserProfile;
+  unreadNotificationsCount: number;
   onClose: () => void;
   onOpenNotifications: () => void;
   onRequestLogout: () => void;
 }
 
-const DEMO_ROLE_PILLS: { role: UserRole; label: string }[] = [
-  { role: "petani", label: "Petani" },
-  { role: "mitra_serap", label: "Mitra Serap" },
-  { role: "pemantau", label: "Pemantau" },
-];
-
 /**
- * 3 Varian RBAC Floating Profile Card (FigCraft 9998 Petani, 12907 Mitra Serap, 12953 Pemantau):
+ * 3 Varian RBAC Floating Profile Card (Petani, Mitra Serap, Pemantau):
  * - Menu khusus peran 100% terisolasi (zero leakage antar peran)
- * - Pil aktif #11120D pada Pintasan Ganti Peran Demo selalu sinkron dengan profile.role
+ * - Angka lencana diambil live dari PostgreSQL (profile.stats)
  * - Tombol Keluar dari Akun memicu ConfirmationModal (Overlay 21)
  */
 export function ProfilePopover({
   profile,
+  unreadNotificationsCount,
   onClose,
   onOpenNotifications,
   onRequestLogout,
 }: ProfilePopoverProps) {
-  const [isSwitching, startTransition] = React.useTransition();
-  const [pendingRole, setPendingRole] = React.useState<UserRole | null>(null);
-
   const config = ROLE_NAV_CONFIG[profile.role];
   const metaRows = config.profileMeta(profile);
+  const stats = profile.stats;
 
-  const handleSwitchRole = (targetRole: UserRole) => {
-    if (targetRole === profile.role || isSwitching) return;
-    setPendingRole(targetRole);
-    startTransition(async () => {
-      await switchDemoRoleAction(targetRole);
-    });
+  const resolveShortcutBadge = (href: string, opensNotif?: boolean) => {
+    if (opensNotif) {
+      return unreadNotificationsCount > 0
+        ? { text: `${unreadNotificationsCount} baru`, tone: "waspada" as const }
+        : undefined;
+    }
+    if (!stats) return undefined;
+
+    if (href === "/dasbor/petani/lahan") {
+      return { text: `${stats.jumlahLahan} lahan`, tone: "aman" as const };
+    }
+    if (href === "/dasbor/mitra/kebutuhan") {
+      return {
+        text: `${stats.kebutuhanAktifCount} aktif`,
+        tone: "aman" as const,
+      };
+    }
+    if (href === "/dasbor/mitra/kesepakatan") {
+      return {
+        text: `${stats.totalKesepakatanCount} total`,
+        tone: "waspada" as const,
+      };
+    }
+    if (href === "/dasbor/pemantau/verifikasi") {
+      return stats.antreanVerifikasiCount > 0
+        ? {
+            text: `${stats.antreanVerifikasiCount} antrean`,
+            tone: "penuh" as const,
+          }
+        : { text: "Selesai", tone: "aman" as const };
+    }
+    return undefined;
   };
 
   return (
@@ -70,7 +89,14 @@ export function ProfilePopover({
           </p>
           <p className="truncate text-xs text-ink-muted">{profile.email}</p>
           <div className="mt-1.5">
-            <StatusBadge tone="aman" size="sm">
+            <StatusBadge
+              tone={
+                profile.statusVerifikasi === "Terverifikasi"
+                  ? "aman"
+                  : "waspada"
+              }
+              size="sm"
+            >
               {profile.badgeVerifikasi}
             </StatusBadge>
           </div>
@@ -100,6 +126,10 @@ export function ProfilePopover({
       {/* Menu Pintasan Terisolasi Sesuai Peran Aktif */}
       <nav aria-label="Menu akun" className="flex flex-col gap-1">
         {config.profileShortcuts.map((item) => {
+          const liveBadge = resolveShortcutBadge(
+            item.href,
+            item.opensNotifications
+          );
           if (item.opensNotifications) {
             return (
               <button
@@ -112,9 +142,9 @@ export function ProfilePopover({
                 className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] px-3 text-left text-[13px] font-semibold text-ink transition-colors hover:bg-surface-soft cursor-pointer"
               >
                 <span>{item.label}</span>
-                {item.badge ? (
-                  <StatusBadge tone={item.badgeTone ?? "aman"} size="sm">
-                    {item.badge}
+                {liveBadge ? (
+                  <StatusBadge tone={liveBadge.tone} size="sm">
+                    {liveBadge.text}
                   </StatusBadge>
                 ) : (
                   <ArrowRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -128,12 +158,12 @@ export function ProfilePopover({
               key={item.label}
               href={item.href}
               onClick={onClose}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-soft"
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] px-3 text-left text-[13px] font-semibold text-ink transition-colors hover:bg-surface-soft"
             >
               <span>{item.label}</span>
-              {item.badge ? (
-                <StatusBadge tone={item.badgeTone ?? "aman"} size="sm">
-                  {item.badge}
+              {liveBadge ? (
+                <StatusBadge tone={liveBadge.tone} size="sm">
+                  {liveBadge.text}
                 </StatusBadge>
               ) : (
                 <ArrowRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -143,41 +173,6 @@ export function ProfilePopover({
         })}
       </nav>
 
-      {/* Pintasan Ganti Peran Demo (Pil Aktif #11120D selalu sinkron dengan profile.role) */}
-      <div className="flex flex-col gap-2 border-t border-divider pt-3">
-        <p className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
-          Pintasan Ganti Peran Demo
-        </p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {DEMO_ROLE_PILLS.map((pill) => {
-            const isActive = profile.role === pill.role;
-            const isLoadingThis = isSwitching && pendingRole === pill.role;
-            return (
-              <button
-                key={pill.role}
-                type="button"
-                disabled={isSwitching}
-                aria-pressed={isActive}
-                onClick={() => handleSwitchRole(pill.role)}
-                className={[
-                  "relative inline-flex min-h-11 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors sm:min-h-10 cursor-pointer disabled:opacity-60",
-                  isActive
-                    ? "text-surface"
-                    : "bg-aman-bg text-forest hover:bg-sage",
-                ].join(" ")}
-              >
-                {isActive ? (
-                  <SlidingPill layoutId="profile-demo-role-pill" />
-                ) : null}
-                <span className="relative z-10">
-                  {isLoadingThis ? "Muat..." : pill.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Tombol Keluar dari Akun -> memicu ConfirmationModal (Overlay 21) */}
       <button
         type="button"
@@ -185,7 +180,7 @@ export function ProfilePopover({
           onClose();
           onRequestLogout();
         }}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-penuh-bg/60 px-4 text-sm font-bold text-danger transition-colors hover:bg-penuh-bg cursor-pointer"
+        className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-penuh-bg/60 px-4 text-sm font-bold text-danger transition-colors hover:bg-penuh-bg cursor-pointer"
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />
         Keluar dari Akun

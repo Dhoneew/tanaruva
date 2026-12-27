@@ -18,7 +18,7 @@ import {
   RevealStaggerItem,
   SplitHeading,
   StickyFolderItem,
-} from "@/components/motion/TegalMentariMotion";
+} from "@/components/motion/PublicMotion";
 import { buttonVariants } from "@/components/ui";
 import {
   GALERI_LAPANGAN_MALANG,
@@ -184,38 +184,37 @@ export default function BerandaPublikPage() {
           </p>
         </div>
 
-        <div className="mt-9 flex flex-col gap-9">
+        <div className="mt-7 flex flex-col gap-6 sm:mt-9 sm:gap-9">
           {EKOSISTEM_PERAN.map((role, idx) => (
             <StickyFolderItem
               key={role.tab}
               index={idx}
               isLast={idx === EKOSISTEM_PERAN.length - 1}
             >
-              {/* Tab Folder Kiri Atas (44px, radius atas 16px) */}
+              {/* Tab Folder Kiri Atas (34px di mobile agar proporsional, 44px di sm+) */}
               <div
                 className={[
-                  "inline-flex h-[44px] w-fit items-center justify-center rounded-t-[16px] px-6 font-display text-[17px] font-bold",
+                  "inline-flex h-[34px] w-fit items-center justify-center rounded-t-[14px] px-4 font-display text-[13.5px] font-bold sm:h-[44px] sm:rounded-t-[16px] sm:px-6 sm:text-[17px]",
                   role.tabBg,
                 ].join(" ")}
               >
                 {role.tab}
               </div>
 
-              {/* Isi Kartu Peran (radius [0,28,28,28], padding 28px, gap 36px) */}
+              {/* Isi Kartu Peran: ringkas & proporsional di HP, lega di tablet/desktop */}
               <div
                 className={[
-                  "flex flex-col gap-7 rounded-tr-[28px] rounded-b-[28px] p-6 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:gap-9",
+                  "flex flex-col gap-4 rounded-tr-[22px] rounded-b-[22px] px-4 pt-7 pb-4 shadow-card-sm sm:gap-7 sm:rounded-tr-[28px] sm:rounded-b-[28px] sm:p-7 sm:shadow-none lg:flex-row lg:items-center lg:justify-between lg:gap-9",
                   role.cardBg,
                 ].join(" ")}
               >
-                <div className="flex flex-1 flex-col items-start gap-4 p-1 sm:p-3">
-                  <h3 className="font-display text-2xl font-bold leading-snug tracking-[-0.025em] sm:text-[26px] sm:leading-[32px]">
+                <div className="flex flex-1 flex-col items-start gap-2.5 p-0.5 sm:gap-4 sm:p-3">
+                  <h3 className="font-display text-[20px] font-bold leading-[1.25] tracking-[-0.025em] sm:text-[26px] sm:leading-[32px]">
                     {role.judul}
                   </h3>
                   <p
                     className={[
-                      "max-w-[712px] font-medium",
-                      role.descSize,
+                      "max-w-[712px] text-[13.5px] leading-[20px] font-medium sm:text-[15px] sm:leading-[24px]",
                       role.descColor,
                     ].join(" ")}
                   >
@@ -226,14 +225,14 @@ export default function BerandaPublikPage() {
                     className={buttonVariants({
                       variant: role.ctaVariant,
                       size: "md",
-                      className: "mt-1 min-h-[46px] px-6",
+                      className: "mt-1 min-h-[44px] px-5 sm:min-h-[46px] sm:px-6",
                     })}
                   >
                     {role.ctaLabel}
                   </Link>
                 </div>
 
-                <div className="relative h-60 w-full overflow-hidden rounded-[20px] bg-surface sm:h-[280px] lg:w-[520px] lg:shrink-0">
+                <div className="relative h-44 w-full overflow-hidden rounded-[16px] bg-surface sm:h-[260px] sm:rounded-[20px] lg:h-[280px] lg:w-[520px] lg:shrink-0">
                   <Image
                     src={role.gambar}
                     alt={role.alt}
@@ -241,7 +240,7 @@ export default function BerandaPublikPage() {
                     sizes="(max-width: 1024px) 100vw, 520px"
                     className="object-cover"
                   />
-                  <div className="absolute top-4 right-4 flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full bg-surface text-center shadow-[0_6px_16px_-2px_rgba(17,18,13,0.16)]">
+                  <div className="absolute top-3 right-3 flex h-14 w-14 flex-col items-center justify-center rounded-full bg-surface text-center shadow-[0_6px_16px_-2px_rgba(17,18,13,0.16)] sm:top-4 sm:right-4 sm:h-[68px] sm:w-[68px]">
                     <span
                       className={[
                         "font-display font-bold leading-none text-ink",
@@ -250,7 +249,7 @@ export default function BerandaPublikPage() {
                     >
                       {role.badgeTitle}
                     </span>
-                    <span className="mt-0.5 text-[11px] font-semibold leading-none text-ink-muted">
+                    <span className="mt-0.5 text-[10px] font-semibold leading-none text-ink-muted sm:text-[11px]">
                       {role.badgeSub}
                     </span>
                   </div>

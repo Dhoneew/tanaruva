@@ -11,19 +11,19 @@ import {
 } from "framer-motion";
 
 /**
- * Kurva gerak khas Tegal Mentari:
- * - TM_EASE:     cubic-bezier(0.7, 0, 0.2, 1)    — tirai foto, akordeon, rotasi ikon
- * - TM_EASE_OUT: cubic-bezier(0.2, 0.75, 0.15, 1) — reveal teks, kartu, zoom-out foto
- * - TM_BACK:     cubic-bezier(0.34, 1.56, 0.64, 1) — pantulan huruf wordmark footer
+ * Kurva gerak editorial untuk halaman publik Tanaruva:
+ * - PUBLIC_EASE:     cubic-bezier(0.7, 0, 0.2, 1)    — tirai foto, akordeon, rotasi ikon
+ * - PUBLIC_EASE_OUT: cubic-bezier(0.2, 0.75, 0.15, 1) — reveal teks, kartu, zoom-out foto
+ * - PUBLIC_BACK:     cubic-bezier(0.34, 1.56, 0.64, 1) — pantulan huruf wordmark footer
  *
  * Aturan anti-hilang & anti-terpotong:
  * - Hanya properti GPU (transform, opacity, clip-path).
  * - Semua useScroll selesai SEBELUM elemen melewati tengah layar.
  * - Semua whileInView/useInView memakai amount: "some" pada pembungkus tanpa transform.
  */
-export const TM_EASE = [0.7, 0, 0.2, 1] as const;
-export const TM_EASE_OUT = [0.2, 0.75, 0.15, 1] as const;
-export const TM_BACK = [0.34, 1.56, 0.64, 1] as const;
+export const PUBLIC_EASE = [0.7, 0, 0.2, 1] as const;
+export const PUBLIC_EASE_OUT = [0.2, 0.75, 0.15, 1] as const;
+export const PUBLIC_BACK = [0.34, 1.56, 0.64, 1] as const;
 
 const ARCH_DELAYS_5 = [0.24, 0.12, 0, 0.12, 0.24] as const;
 
@@ -53,9 +53,10 @@ function useIsDesktopLg(): boolean {
 
 /**
  * 1. Sticky Stacked Folders (Section 3: Ekosistem 3 Peran)
- * Desktop >= 1024px: sticky bertingkat (top: calc(84px + index * 46px), zIndex: index + 1).
- * Kartu sebelumnya mengecil halus (1 -> 0.95) + redup tipis (0 -> 0.22) saat kartu berikutnya naik.
- * Mobile: stack vertikal normal 100% utuh.
+ * Berjalan mulus di SEMUA ukuran layar (mobile, tablet, dan desktop):
+ * - Mobile (< 1024px): sticky bertingkat rapat (top: calc(82px + index * 26px)) agar tab folder
+ *   tetap terlihat jelas di bawah navbar sambil kartu sebelumnya mengecil halus (1 -> 0.94) & meredup.
+ * - Desktop (>= 1024px): sticky bertingkat lega (top: calc(84px + index * 46px), scale 1 -> 0.95).
  */
 export function StickyFolderItem({
   children,
@@ -77,23 +78,45 @@ export function StickyFolderItem({
     offset: ["start start", "end start"],
   });
 
-  const activeSink = isDesktop && !prefersReduced && !isLast;
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 0.95]);
-  const dimOpacity = useTransform(scrollYProgress, [0, 1], [0, 0.22]);
+  const activeSink = !prefersReduced && !isLast;
+  const scale = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [1, isDesktop ? 0.95 : 0.94]
+  );
+  const dimOpacity = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [0, isDesktop ? 0.22 : 0.18]
+  );
+
+  const stickyTop = isDesktop
+    ? `calc(84px + ${index * 46}px)`
+    : `calc(82px + ${index * 28}px)`;
 
   return (
     <article
       ref={ref}
       style={
-        isDesktop
-          ? { top: `calc(84px + ${index * 46}px)`, zIndex: index + 1 }
-          : undefined
+        prefersReduced ? undefined : { top: stickyTop, zIndex: index + 1 }
       }
-      className={["relative flex flex-col lg:sticky", className]
+      className={[
+        "relative flex flex-col",
+        prefersReduced ? "" : "sticky",
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
     >
       <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: "some" }}
+        transition={{
+          duration: 0.52,
+          delay: Math.min(index, 2) * 0.06,
+          ease: PUBLIC_EASE_OUT,
+        }}
         style={activeSink ? { scale } : undefined}
         className="relative origin-top will-change-transform"
       >
@@ -102,7 +125,7 @@ export function StickyFolderItem({
           <motion.div
             aria-hidden="true"
             style={{ opacity: dimOpacity }}
-            className="pointer-events-none absolute top-[44px] right-0 bottom-0 left-0 rounded-tr-[28px] rounded-b-[28px] bg-ink"
+            className="pointer-events-none absolute top-[34px] right-0 bottom-0 left-0 rounded-tr-[22px] rounded-b-[22px] bg-ink sm:top-[44px] sm:rounded-tr-[28px] sm:rounded-b-[28px]"
           />
         ) : null}
       </motion.div>
@@ -148,7 +171,7 @@ export function ArchedPlateReveal({
         transition={{
           duration: 0.9,
           delay,
-          ease: TM_EASE_OUT,
+          ease: PUBLIC_EASE_OUT,
         }}
         className="relative h-full w-full will-change-transform"
       >
@@ -161,7 +184,7 @@ export function ArchedPlateReveal({
         transition={{
           duration: 0.82,
           delay,
-          ease: TM_EASE,
+          ease: PUBLIC_EASE,
         }}
         className={[
           "pointer-events-none absolute inset-x-0 top-0 bottom-[78px] z-[5] origin-bottom will-change-transform",
@@ -434,7 +457,7 @@ export function SplitHeading({
             transition={{
               duration: 0.58,
               delay: idx * stagger,
-              ease: TM_EASE_OUT,
+              ease: PUBLIC_EASE_OUT,
             }}
             className="inline-block will-change-transform"
           >
@@ -473,7 +496,7 @@ export function RevealStaggerItem({
       transition={{
         duration: 0.5,
         delay: Math.min(index, 5) * 0.06,
-        ease: TM_EASE_OUT,
+        ease: PUBLIC_EASE_OUT,
       }}
       className={className}
     >
@@ -505,7 +528,7 @@ export function DrawRuleLine({
         transition={{
           duration: 0.55,
           delay: Math.min(index, 5) * 0.06,
-          ease: TM_EASE_OUT,
+          ease: PUBLIC_EASE_OUT,
         }}
         className={["block h-px w-full origin-left bg-divider", className]
           .filter(Boolean)
@@ -550,7 +573,7 @@ export function WordmarkReveal({
           transition={{
             duration: 0.65,
             delay: idx * 0.045,
-            ease: TM_BACK,
+            ease: PUBLIC_BACK,
           }}
           className="inline-block will-change-transform"
         >

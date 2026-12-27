@@ -12,9 +12,10 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (pathname.startsWith("/dasbor")) {
-    const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim();
+    const hasJwtShape = Boolean(sessionCookie && sessionCookie.split(".").length === 3);
 
-    if (!sessionCookie) {
+    if (!hasJwtShape) {
       const loginUrl = new URL("/masuk", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);

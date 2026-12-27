@@ -15,6 +15,7 @@ import { KECAMATAN_MALANG_33, type KecamatanPanganData } from "@/lib/public-data
 type FilterStatus = "semua" | "penuh" | "waspada" | "aman" | "netral";
 
 interface TabelWilayahMalangProps {
+  kecamatanList?: KecamatanPanganData[];
   onBackToMap?: () => void;
 }
 
@@ -44,13 +45,19 @@ const ZONE_BADGE_MAP: Record<
   },
 };
 
-export function TabelWilayahMalang({ onBackToMap }: TabelWilayahMalangProps) {
+export function TabelWilayahMalang({
+  kecamatanList = KECAMATAN_MALANG_33,
+  onBackToMap,
+}: TabelWilayahMalangProps) {
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<FilterStatus>("semua");
 
+  const districts =
+    kecamatanList.length > 0 ? kecamatanList : KECAMATAN_MALANG_33;
+
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return KECAMATAN_MALANG_33.filter((item) => {
+    return districts.filter((item) => {
       const matchStatus =
         statusFilter === "semua" ? true : item.statusZona === statusFilter;
       const matchQuery =
@@ -60,7 +67,7 @@ export function TabelWilayahMalang({ onBackToMap }: TabelWilayahMalangProps) {
         item.komoditasUtama.toLowerCase().includes(q);
       return matchStatus && matchQuery;
     });
-  }, [query, statusFilter]);
+  }, [query, statusFilter, districts]);
 
   return (
     <section className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">

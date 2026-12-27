@@ -12,16 +12,13 @@ import {
   Toast,
   type StatusBadgeTone,
 } from "@/components/ui";
-import {
-  simpanKuotaAmanAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
+import { simpanKuotaAmanAction } from "@/lib/actions/pemantau-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
 import {
   formatAngkaId,
-  KUOTA_TERKALIBRASI_MALANG,
   tentukanStatusZona,
   type KuotaKomoditas,
-} from "@/lib/mock-data";
+} from "@/lib/domain";
 
 const INITIAL_STATE: DasborActionState = { status: "idle" };
 
@@ -35,11 +32,16 @@ function statusToBadge(status: KuotaKomoditas["statusZona"]): {
   return { label: "Belum Tersedia", tone: "netral" };
 }
 
-export function KuotaAmanClient() {
-  const [rows, setRows] = React.useState<KuotaKomoditas[]>(
-    KUOTA_TERKALIBRASI_MALANG.filter((k) => k.batasAmanHa > 0)
+export function KuotaAmanClient({
+  initialRows = [],
+}: {
+  initialRows?: KuotaKomoditas[];
+}) {
+  const defaultRows = initialRows.filter((k) => k.batasAmanHa > 0);
+  const [rows, setRows] = React.useState<KuotaKomoditas[]>(defaultRows);
+  const [selectedId, setSelectedId] = React.useState<string>(
+    defaultRows[0]?.id ?? ""
   );
-  const [selectedId, setSelectedId] = React.useState<string>(rows[0].id);
 
   const [state, formAction, isPending] = React.useActionState(
     simpanKuotaAmanAction,
@@ -70,6 +72,23 @@ export function KuotaAmanClient() {
   }
 
   const selected = rows.find((r) => r.id === selectedId) ?? rows[0];
+
+  if (!selected) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div>
+          <RiseTitle
+            text="Pengaturan Kuota Aman & Ambang Zona"
+            as="h1"
+            className="font-display text-2xl font-bold text-ink sm:text-[30px]"
+          />
+          <p className="mt-1 text-sm text-ink-muted">
+            Belum ada data kuota aman komoditas yang tersedia untuk dikalibrasi.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

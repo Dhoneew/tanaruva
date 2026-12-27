@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button, StatusBadge, buttonVariants } from "@/components/ui";
+import { reportError } from "@/lib/telemetry";
 
 interface DasborErrorProps {
   error: Error & { digest?: string };
@@ -11,7 +12,7 @@ interface DasborErrorProps {
 
 export default function DasborError({ error, reset }: DasborErrorProps) {
   useEffect(() => {
-    console.error("[Tanaruva][DasborError]", error);
+    reportError("DasborError", error, { digest: error.digest });
   }, [error]);
 
   return (

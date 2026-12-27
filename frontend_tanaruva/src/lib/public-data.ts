@@ -1,4 +1,4 @@
-import type { NeracaStatus, ZoneStatus } from "@/lib/mock-data";
+import type { NeracaStatus, ZoneStatus } from "@/lib/domain";
 
 export interface KecamatanPanganData {
   id: string;

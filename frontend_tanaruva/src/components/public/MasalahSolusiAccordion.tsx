@@ -7,9 +7,9 @@ import { motion } from "framer-motion";
 import {
   DarkPanelReveal,
   SplitHeading,
-  TM_EASE,
-  TM_EASE_OUT,
-} from "@/components/motion/TegalMentariMotion";
+  PUBLIC_EASE,
+  PUBLIC_EASE_OUT,
+} from "@/components/motion/PublicMotion";
 
 interface SolusiItem {
   nomor: string;
@@ -100,7 +100,7 @@ export function MasalahSolusiAccordion() {
                   </span>
                   <motion.span
                     animate={{ rotate: isOpen ? 180 : 0 }}
-                    transition={{ duration: 0.45, ease: TM_EASE }}
+                    transition={{ duration: 0.45, ease: PUBLIC_EASE }}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-forest-deep text-lime"
                   >
                     <ChevronDown className="h-5 w-5" aria-hidden="true" />
@@ -120,7 +120,7 @@ export function MasalahSolusiAccordion() {
                         opacity: isOpen ? 1 : 0,
                         y: isOpen ? 0 : -8,
                       }}
-                      transition={{ duration: 0.36, ease: TM_EASE_OUT }}
+                      transition={{ duration: 0.36, ease: PUBLIC_EASE_OUT }}
                       className="mt-4 grid grid-cols-1 gap-6 pl-0 sm:grid-cols-12 sm:items-center sm:pl-[60px]"
                     >
                       <div className="flex flex-col gap-3 sm:col-span-7">

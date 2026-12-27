@@ -12,11 +12,12 @@ import {
 import {
   batalkanPenawaranAction,
   catatPenawaranPanenAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
-import { formatAngkaId, formatRupiah } from "@/lib/mock-data";
+  responTawaranMitraAction,
+} from "@/lib/actions/petani-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
+import { formatAngkaId, formatRupiah } from "@/lib/domain";
 
-interface PenawaranItem {
+export interface PenawaranItem {
   id: string;
   komoditas: string;
   grade: "A" | "B" | "C";
@@ -27,9 +28,10 @@ interface PenawaranItem {
   status: "Aktif" | "Dibatalkan";
 }
 
-interface TawaranMitraMasuk {
+export interface TawaranMitraMasuk {
   id: string;
   mitra: string;
+  mitraWhatsapp?: string;
   komoditas: string;
   grade: "A" | "B";
   volumeTon: number;
@@ -38,65 +40,32 @@ interface TawaranMitraMasuk {
   status: "Menunggu Respon" | "Diterima" | "Ditolak";
 }
 
-const INITIAL_PENAWARAN: PenawaranItem[] = [
-  {
-    id: "pnw-01",
-    komoditas: "Kentang Granola",
-    grade: "A",
-    volumeTon: 3.5,
-    hargaPerKg: 16500,
-    tanggalPanen: "18 Feb 2027",
-    jumlahTawaranMitra: 2,
-    status: "Aktif",
-  },
-  {
-    id: "pnw-02",
-    komoditas: "Kubis Dataran Tinggi",
-    grade: "A",
-    volumeTon: 4.2,
-    hargaPerKg: 13094,
-    tanggalPanen: "25 Feb 2027",
-    jumlahTawaranMitra: 1,
-    status: "Aktif",
-  },
-];
-
-const INITIAL_TAWARAN_MASUK: TawaranMitraMasuk[] = [
-  {
-    id: "twr-01",
-    mitra: "CV Pangan Sejahtera",
-    komoditas: "Kentang Granola",
-    grade: "A",
-    volumeTon: 2.5,
-    hargaPerKg: 16500,
-    jadwalJemput: "2 Jan 2027, Pasar Pujon",
-    status: "Menunggu Respon",
-  },
-  {
-    id: "twr-02",
-    mitra: "UMKM Keripik Kres Malang",
-    komoditas: "Kentang Granola",
-    grade: "B",
-    volumeTon: 1.0,
-    hargaPerKg: 12800,
-    jadwalJemput: "4 Jan 2027, Gudang Batu",
-    status: "Menunggu Respon",
-  },
-];
-
 const INITIAL_FORM_STATE: DasborActionState = { status: "idle" };
 
-export function KelolaPanenClient() {
+export function KelolaPanenClient({
+  initialPenawaran = [],
+  initialTawaranMasuk = [],
+}: {
+  initialPenawaran?: PenawaranItem[];
+  initialTawaranMasuk?: TawaranMitraMasuk[];
+}) {
   const [penawaranList, setPenawaranList] =
-    React.useState<PenawaranItem[]>(INITIAL_PENAWARAN);
-  const [tawaranMasuk, setTawaranMasuk] = React.useState<TawaranMitraMasuk[]>(
-    INITIAL_TAWARAN_MASUK
-  );
+    React.useState<PenawaranItem[]>(initialPenawaran);
+  const [tawaranMasuk, setTawaranMasuk] =
+    React.useState<TawaranMitraMasuk[]>(initialTawaranMasuk);
   const [showCreateForm, setShowCreateForm] = React.useState(false);
+  const [komoditasInput, setKomoditasInput] = React.useState(
+    "Kubis Dataran Tinggi"
+  );
+  const [gradeInput, setGradeInput] = React.useState<"A" | "B" | "C">("A");
+  const [volumeInput, setVolumeInput] = React.useState("3.5");
+  const [hargaInput, setHargaInput] = React.useState("8500");
+  const [tanggalInput, setTanggalInput] = React.useState("2027-02-20");
   const [cancelTarget, setCancelTarget] = React.useState<PenawaranItem | null>(
     null
   );
   const [isCancelling, startCancel] = React.useTransition();
+  const [, startRespond] = React.useTransition();
 
   const [formState, formAction, isPublishing] = React.useActionState(
     catatPenawaranPanenAction,
@@ -122,6 +91,19 @@ export function KelolaPanenClient() {
       description: formState.message ?? "",
     });
     if (formState.status === "success") {
+      if (formState.data) {
+        const nextItem: PenawaranItem = {
+          id: String(formState.data.id),
+          komoditas: String(formState.data.komoditas),
+          grade: String(formState.data.grade) as "A" | "B" | "C",
+          volumeTon: Number(formState.data.volumeTon),
+          hargaPerKg: Number(formState.data.hargaPerKg),
+          tanggalPanen: String(formState.data.tanggalPanen),
+          jumlahTawaranMitra: 0,
+          status: "Aktif",
+        };
+        setPenawaranList((prev) => [nextItem, ...prev]);
+      }
       setShowCreateForm(false);
     }
   }
@@ -152,20 +134,39 @@ export function KelolaPanenClient() {
     tawaran: TawaranMitraMasuk,
     keputusan: "Diterima" | "Ditolak"
   ) => {
-    setTawaranMasuk((prev) =>
-      prev.map((t) => (t.id === tawaran.id ? { ...t, status: keputusan } : t))
-    );
-    setToast({
-      open: true,
-      variant: "success",
-      title:
-        keputusan === "Diterima"
-          ? "Tawaran Mitra Serap Diterima"
-          : "Tawaran Mitra Ditolak",
-      description:
-        keputusan === "Diterima"
-          ? `${tawaran.mitra} (${formatAngkaId(tawaran.volumeTon, 1)} ton ${tawaran.komoditas}) resmi disetujui. Nomor WhatsApp pengadaan kini terbuka untuk koordinasi jemput.`
-          : `Penawaran dari ${tawaran.mitra} ditutup dan stok kembali tersedia untuk mitra lain.`,
+    startRespond(async () => {
+      const res = await responTawaranMitraAction(
+        tawaran.id,
+        keputusan === "Diterima" ? "terima" : "tolak"
+      );
+
+      if (res.status === "error") {
+        setToast({
+          open: true,
+          variant: "error",
+          title: res.title ?? "Gagal Memproses Tawaran",
+          description: res.message ?? "",
+        });
+        return;
+      }
+
+      setTawaranMasuk((prev) =>
+        prev.map((t) => (t.id === tawaran.id ? { ...t, status: keputusan } : t))
+      );
+      setToast({
+        open: true,
+        variant: "success",
+        title:
+          res.title ??
+          (keputusan === "Diterima"
+            ? "Tawaran Mitra Serap Diterima"
+            : "Tawaran Mitra Ditolak"),
+        description:
+          res.message ??
+          (keputusan === "Diterima"
+            ? `${tawaran.mitra} (${formatAngkaId(tawaran.volumeTon, 1)} ton ${tawaran.komoditas}) resmi disetujui.`
+            : `Penawaran dari ${tawaran.mitra} ditutup dan stok kembali tersedia untuk mitra lain.`),
+      });
     });
   };
 
@@ -200,105 +201,156 @@ export function KelolaPanenClient() {
               <h2 className="font-display text-xl font-bold text-ink">
                 Catat Estimasi &amp; Publikasikan Penawaran
               </h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                Estimasi stok tersedia di lahan saat ini: 5,0 ton. Volume
-                penawaran tidak boleh melebihi estimasi stok.
-              </p>
-            </div>
-            <span className="inline-flex items-center rounded-full bg-forest px-3.5 py-1.5 text-xs font-bold text-surface">
-              Grade A · Standar Grosir
-            </span>
-          </div>
-
-          <form action={formAction} noValidate className="mt-5 flex flex-col gap-4">
-            <input type="hidden" name="stokTersediaTon" value="5" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="kp-komoditas" className="text-xs font-bold text-ink">
-                  Komoditas Panen
-                </label>
-                <TanaruvaSelect
-                  id="kp-komoditas"
-                  name="komoditas"
-                  ariaLabel="Komoditas Panen"
-                  defaultValue="Kentang Granola"
-                  options={[
-                    { value: "Kentang Granola", label: "Kentang Granola" },
-                    { value: "Kubis Dataran Tinggi", label: "Kubis Dataran Tinggi" },
-                    { value: "Bawang Merah", label: "Bawang Merah" },
-                  ]}
-                />
+                <p className="mt-1 text-xs text-ink-muted">
+                  Tentukan komoditas, mutu, volume panen, dan harga acuan agar
+                  tampil langsung bagi Mitra Serap Kabupaten Malang.
+                </p>
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="kp-grade" className="text-xs font-bold text-ink">
-                  Mutu / Grade
-                </label>
-                <TanaruvaSelect
-                  id="kp-grade"
-                  name="grade"
-                  ariaLabel="Mutu / Grade"
-                  defaultValue="A"
-                  options={[
-                    { value: "A", label: "Grade A (Ritel & Grosir)" },
-                    { value: "B", label: "Grade B (UMKM & Olahan)" },
-                    { value: "C", label: "Grade C (Sortir Lokal)" },
-                  ]}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="kp-volume" className="text-xs font-bold text-ink">
-                  Volume Ditawarkan (ton)
-                </label>
-                <input
-                  id="kp-volume"
-                  name="volumeTon"
-                  type="number"
-                  step="0.1"
-                  defaultValue="3.5"
-                  className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-bold text-ink tabular-nums focus:outline-2 focus:outline-forest"
-                />
-                {formState.fieldErrors?.volumeTon ? (
-                  <p className="text-xs font-semibold text-penuh-text">
-                    {formState.fieldErrors.volumeTon}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="kp-harga" className="text-xs font-bold text-ink">
-                  Harga Acuan (Rp/kg)
-                </label>
-                <input
-                  id="kp-harga"
-                  name="hargaPerKg"
-                  type="number"
-                  step="100"
-                  defaultValue="16500"
-                  className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-bold text-ink tabular-nums focus:outline-2 focus:outline-forest"
-                />
-              </div>
+              <span className="inline-flex items-center rounded-full bg-forest px-3.5 py-1.5 text-xs font-bold text-surface">
+                Grade {gradeInput} ·{" "}
+                {gradeInput === "A"
+                  ? "Standar Grosir"
+                  : gradeInput === "B"
+                  ? "UMKM & Olahan"
+                  : "Sortir Lokal"}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="kp-tanggal" className="text-xs font-bold text-ink">
-                  Tanggal Estimasi Panen (min. 14 hari)
-                </label>
-                <input
-                  id="kp-tanggal"
-                  name="tanggalPanen"
-                  type="date"
-                  defaultValue="2027-02-20"
-                  className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink tabular-nums focus:outline-2 focus:outline-forest"
-                />
-                {formState.fieldErrors?.tanggalPanen ? (
-                  <p className="text-xs font-semibold text-penuh-text">
-                    {formState.fieldErrors.tanggalPanen}
-                  </p>
-                ) : null}
+            <form
+              action={formAction}
+              noValidate
+              className="mt-5 flex flex-col gap-4"
+            >
+              <input type="hidden" name="stokTersediaTon" value="50" />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="kp-komoditas"
+                    className="text-xs font-bold text-ink"
+                  >
+                    Komoditas Panen
+                  </label>
+                  <TanaruvaSelect
+                    id="kp-komoditas"
+                    name="komoditas"
+                    ariaLabel="Komoditas Panen"
+                    value={komoditasInput}
+                    onChange={setKomoditasInput}
+                    options={[
+                      {
+                        value: "Kubis Dataran Tinggi",
+                        label: "Kubis Dataran Tinggi",
+                      },
+                      {
+                        value: "Kentang Dataran Tinggi",
+                        label: "Kentang Dataran Tinggi",
+                      },
+                      { value: "Bawang Merah", label: "Bawang Merah" },
+                      { value: "Cabai Rawit", label: "Cabai Rawit" },
+                      { value: "Tomat Rotasi", label: "Tomat Rotasi" },
+                      { value: "Padi Sawah", label: "Padi Sawah" },
+                      { value: "Jagung Pipilan", label: "Jagung Pipilan" },
+                    ]}
+                  />
+                  {formState.fieldErrors?.komoditas ? (
+                    <p className="text-xs font-semibold text-penuh-text">
+                      {formState.fieldErrors.komoditas}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="kp-grade"
+                    className="text-xs font-bold text-ink"
+                  >
+                    Mutu / Grade
+                  </label>
+                  <TanaruvaSelect
+                    id="kp-grade"
+                    name="grade"
+                    ariaLabel="Mutu / Grade"
+                    value={gradeInput}
+                    onChange={(v) => setGradeInput(v as "A" | "B" | "C")}
+                    options={[
+                      { value: "A", label: "Grade A (Ritel & Grosir)" },
+                      { value: "B", label: "Grade B (UMKM & Olahan)" },
+                      { value: "C", label: "Grade C (Sortir Lokal)" },
+                    ]}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="kp-volume"
+                    className="text-xs font-bold text-ink"
+                  >
+                    Volume Ditawarkan (ton)
+                  </label>
+                  <input
+                    id="kp-volume"
+                    name="volumeTon"
+                    type="text"
+                    inputMode="decimal"
+                    value={volumeInput}
+                    onChange={(e) => setVolumeInput(e.target.value)}
+                    placeholder="Contoh: 4 atau 3,5"
+                    className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-bold text-ink tabular-nums focus:outline-2 focus:outline-forest"
+                  />
+                  {formState.fieldErrors?.volumeTon ? (
+                    <p className="text-xs font-semibold text-penuh-text">
+                      {formState.fieldErrors.volumeTon}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="kp-harga"
+                    className="text-xs font-bold text-ink"
+                  >
+                    Harga Acuan (Rp/kg)
+                  </label>
+                  <input
+                    id="kp-harga"
+                    name="hargaPerKg"
+                    type="text"
+                    inputMode="numeric"
+                    value={hargaInput}
+                    onChange={(e) => setHargaInput(e.target.value)}
+                    placeholder="Contoh: 8500 atau 8.500"
+                    className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-bold text-ink tabular-nums focus:outline-2 focus:outline-forest"
+                  />
+                  {formState.fieldErrors?.hargaPerKg ? (
+                    <p className="text-xs font-semibold text-penuh-text">
+                      {formState.fieldErrors.hargaPerKg}
+                    </p>
+                  ) : null}
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="kp-tanggal"
+                    className="text-xs font-bold text-ink"
+                  >
+                    Tanggal Estimasi Panen (min. 14 hari)
+                  </label>
+                  <input
+                    id="kp-tanggal"
+                    name="tanggalPanen"
+                    type="date"
+                    value={tanggalInput}
+                    onChange={(e) => setTanggalInput(e.target.value)}
+                    className="min-h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink tabular-nums focus:outline-2 focus:outline-forest"
+                  />
+                  {formState.fieldErrors?.tanggalPanen ? (
+                    <p className="text-xs font-semibold text-penuh-text">
+                      {formState.fieldErrors.tanggalPanen}
+                    </p>
+                  ) : null}
+                </div>
 
               <div className="flex flex-wrap justify-end gap-3">
                 <Button
@@ -336,55 +388,72 @@ export function KelolaPanenClient() {
         </div>
 
         <div className="mt-4 flex flex-col gap-3">
-          {tawaranMasuk.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col justify-between gap-4 rounded-[16px] bg-surface-soft p-4 lg:flex-row lg:items-center"
-            >
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-full bg-forest px-2.5 py-0.5 text-[11px] font-bold text-surface">
-                    Grade {item.grade}
-                  </span>
-                  <p className="text-sm font-bold text-ink">
-                    {item.mitra} · {item.komoditas}
-                  </p>
-                </div>
-                <p className="text-xs text-ink-muted tabular-nums">
-                  {formatAngkaId(item.volumeTon, 1)} ton ·{" "}
-                  {formatRupiah(item.hargaPerKg)}/kg · Jemput {item.jadwalJemput}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {item.status === "Menunggu Respon" ? (
-                  <>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => handleResponTawaran(item, "Ditolak")}
-                    >
-                      Tolak
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="md"
-                      onClick={() => handleResponTawaran(item, "Diterima")}
-                    >
-                      Terima Tawaran
-                    </Button>
-                  </>
-                ) : (
-                  <StatusBadge
-                    tone={item.status === "Diterima" ? "aman" : "netral"}
-                    fixedWidth
-                  >
-                    {item.status}
-                  </StatusBadge>
-                )}
-              </div>
+          {tawaranMasuk.length === 0 ? (
+            <div className="rounded-[16px] bg-surface-soft p-6 text-center">
+              <p className="text-sm font-bold text-ink">
+                Belum Ada Tawaran Pembelian Masuk
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Publikasikan estimasi panen di bawah agar Mitra Serap Malang Raya
+                dapat mengajukan tawaran langsung.
+              </p>
             </div>
-          ))}
+          ) : (
+            tawaranMasuk.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between gap-4 rounded-[16px] bg-surface-soft p-4 lg:flex-row lg:items-center"
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-forest px-2.5 py-0.5 text-[11px] font-bold text-surface">
+                      Grade {item.grade}
+                    </span>
+                    <p className="text-sm font-bold text-ink">
+                      {item.mitra} · {item.komoditas}
+                    </p>
+                  </div>
+                  <p className="text-xs text-ink-muted tabular-nums">
+                    {formatAngkaId(item.volumeTon, 1)} ton ·{" "}
+                    {formatRupiah(item.hargaPerKg)}/kg · {item.jadwalJemput}
+                  </p>
+                  {item.status === "Diterima" && item.mitraWhatsapp ? (
+                    <p className="text-xs font-semibold text-forest tabular-nums">
+                      WhatsApp Mitra terbuka: {item.mitraWhatsapp}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {item.status === "Menunggu Respon" ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        onClick={() => handleResponTawaran(item, "Ditolak")}
+                      >
+                        Tolak
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="md"
+                        onClick={() => handleResponTawaran(item, "Diterima")}
+                      >
+                        Terima Tawaran
+                      </Button>
+                    </>
+                  ) : (
+                    <StatusBadge
+                      tone={item.status === "Diterima" ? "aman" : "netral"}
+                      fixedWidth
+                    >
+                      {item.status}
+                    </StatusBadge>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </section>
 
@@ -395,45 +464,57 @@ export function KelolaPanenClient() {
         </h2>
 
         <div className="mt-4 flex flex-col gap-3">
-          {penawaranList.map((item) => (
-            <div
-              key={item.id}
-              className="grid grid-cols-1 items-center gap-3 rounded-[16px] bg-surface-soft p-4 lg:grid-cols-[240px_1fr_auto]"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex shrink-0 items-center rounded-full bg-forest px-2.5 py-1 text-[11px] font-bold text-surface">
-                  Grade {item.grade}
-                </span>
-                <p className="truncate text-sm font-bold text-ink">
-                  {item.komoditas}
-                </p>
-              </div>
-
-              <p className="text-xs text-ink-muted tabular-nums sm:text-sm">
-                {formatAngkaId(item.volumeTon, 1)} ton ·{" "}
-                {formatRupiah(item.hargaPerKg)}/kg · Panen {item.tanggalPanen} ·{" "}
-                {item.jumlahTawaranMitra} tawaran masuk
+          {penawaranList.length === 0 ? (
+            <div className="rounded-[16px] bg-surface-soft p-6 text-center">
+              <p className="text-sm font-bold text-ink">
+                Belum Ada Penawaran Panen Dipublikasikan
               </p>
-
-              <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
-                <StatusBadge
-                  tone={item.status === "Aktif" ? "aman" : "netral"}
-                  fixedWidth
-                >
-                  {item.status}
-                </StatusBadge>
-                {item.status === "Aktif" ? (
-                  <Button
-                    variant="destructive-outline"
-                    size="sm"
-                    onClick={() => setCancelTarget(item)}
-                  >
-                    Batalkan Penawaran
-                  </Button>
-                ) : null}
-              </div>
+              <p className="mt-1 text-xs text-ink-muted">
+                Klik tombol &ldquo;+ Catat Estimasi Panen&rdquo; di kanan atas
+                untuk mulai mempublikasikan stok hasil panen Anda.
+              </p>
             </div>
-          ))}
+          ) : (
+            penawaranList.map((item) => (
+              <div
+                key={item.id}
+                className="grid grid-cols-1 items-center gap-3 rounded-[16px] bg-surface-soft p-4 lg:grid-cols-[240px_1fr_auto]"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-forest px-2.5 py-1 text-[11px] font-bold text-surface">
+                    Grade {item.grade}
+                  </span>
+                  <p className="truncate text-sm font-bold text-ink">
+                    {item.komoditas}
+                  </p>
+                </div>
+
+                <p className="text-xs text-ink-muted tabular-nums sm:text-sm">
+                  {formatAngkaId(item.volumeTon, 1)} ton ·{" "}
+                  {formatRupiah(item.hargaPerKg)}/kg · Panen {item.tanggalPanen}{" "}
+                  · {item.jumlahTawaranMitra} tawaran masuk
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+                  <StatusBadge
+                    tone={item.status === "Aktif" ? "aman" : "netral"}
+                    fixedWidth
+                  >
+                    {item.status}
+                  </StatusBadge>
+                  {item.status === "Aktif" ? (
+                    <Button
+                      variant="destructive-outline"
+                      size="sm"
+                      onClick={() => setCancelTarget(item)}
+                    >
+                      Batalkan Penawaran
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </section>
 

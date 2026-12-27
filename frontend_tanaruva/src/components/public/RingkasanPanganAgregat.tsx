@@ -1,42 +1,6 @@
-import { cacheLife } from "next/cache";
-import {
-  RingkasanPanganSplitScroll,
-  type RingkasanPanganData,
-} from "@/components/public/RingkasanPanganSplitScroll";
+import { RingkasanPanganSplitScroll } from "@/components/public/RingkasanPanganSplitScroll";
 import { SkeletonBlock } from "@/components/ui";
-
-async function getRingkasanPanganMalang(): Promise<RingkasanPanganData> {
-  "use cache";
-  cacheLife("minutes");
-
-  return {
-    totalLuasAktifHa: 4820,
-    komoditasTerpantau: 14,
-    wilayahSurplus: 19,
-    wilayahDefisit: 4,
-    statusNeraca: "Surplus Terjaga",
-    distribusiZona: [
-      {
-        label: "Zona Hijau Aman",
-        persen: 72,
-        barColor: "bg-leaf",
-        textColor: "text-forest",
-      },
-      {
-        label: "Zona Kuning Waspada",
-        persen: 18,
-        barColor: "bg-waspada-accent",
-        textColor: "text-waspada-text",
-      },
-      {
-        label: "Zona Merah Penuh",
-        persen: 10,
-        barColor: "bg-danger",
-        textColor: "text-penuh-text",
-      },
-    ],
-  };
-}
+import { fetchRingkasanPanganLive } from "@/lib/public-api";
 
 export function RingkasanPanganSkeleton() {
   return (
@@ -77,7 +41,7 @@ export function RingkasanPanganSkeleton() {
  * RingkasanPanganSplitScroll (Scroll-Driven Split Reveal 3 Fase).
  */
 export async function RingkasanPanganAgregat() {
-  const data = await getRingkasanPanganMalang();
+  const data = await fetchRingkasanPanganLive();
 
   return <RingkasanPanganSplitScroll data={data} />;
 }

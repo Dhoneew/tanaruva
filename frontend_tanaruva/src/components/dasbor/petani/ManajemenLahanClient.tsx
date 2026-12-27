@@ -8,14 +8,12 @@ import {
   TanaruvaSelect,
   Toast,
 } from "@/components/ui";
-import {
-  simpanLahanAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
-import { formatAngkaId } from "@/lib/mock-data";
+import { simpanLahanAction } from "@/lib/actions/petani-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
+import { formatAngkaId } from "@/lib/domain";
 import { KECAMATAN_MALANG_33 } from "@/lib/public-data";
 
-interface PetakLahan {
+export interface PetakLahan {
   id: string;
   namaPetak: string;
   kecamatan: string;
@@ -25,32 +23,16 @@ interface PetakLahan {
   statusVerifikasi: "Terverifikasi PPL" | "Menunggu Verifikasi";
 }
 
-const INITIAL_LAHAN: PetakLahan[] = [
-  {
-    id: "lh-01",
-    namaPetak: "Lahan Blok A Pandesari",
-    kecamatan: "Pujon",
-    desaBlok: "Desa Pandesari, Blok A",
-    luasHa: 0.8,
-    komoditasAktif: "Kentang Granola",
-    statusVerifikasi: "Terverifikasi PPL",
-  },
-  {
-    id: "lh-02",
-    namaPetak: "Lereng Timur Ngroto",
-    kecamatan: "Pujon",
-    desaBlok: "Desa Ngroto, Blok Lereng Timur",
-    luasHa: 0.6,
-    komoditasAktif: "Bawang Merah",
-    statusVerifikasi: "Menunggu Verifikasi",
-  },
-];
-
 const INITIAL_STATE: DasborActionState = { status: "idle" };
 
-export function ManajemenLahanClient() {
-  const [lahanList, setLahanList] = React.useState<PetakLahan[]>(INITIAL_LAHAN);
-  const [emptyPreview, setEmptyPreview] = React.useState(false);
+export function ManajemenLahanClient({
+  initialLahan = [],
+  organisasi = "Petani Mandiri",
+}: {
+  initialLahan?: PetakLahan[];
+  organisasi?: string;
+}) {
+  const [lahanList, setLahanList] = React.useState<PetakLahan[]>(initialLahan);
   const [editing, setEditing] = React.useState<PetakLahan | null>(null);
   const [state, formAction, isPending] = React.useActionState(
     simpanLahanAction,
@@ -78,11 +60,10 @@ export function ManajemenLahanClient() {
           : [nextItem, ...prev]
       );
       setEditing(null);
-      setEmptyPreview(false);
     }
   }
 
-  const visibleList = emptyPreview ? [] : lahanList;
+  const visibleList = lahanList;
   const totalLuas = visibleList.reduce((acc, item) => acc + item.luasHa, 0);
 
   return (
@@ -93,18 +74,10 @@ export function ManajemenLahanClient() {
             Manajemen Lahan &amp; Kelompok Tani
           </h1>
           <p className="mt-1 text-sm text-ink-muted tabular-nums">
-            Gapoktan Tani Maju · Total {formatAngkaId(totalLuas)} ha aktif pada{" "}
+            {organisasi} · Total {formatAngkaId(totalLuas)} ha aktif pada{" "}
             {visibleList.length} petak terdaftar.
           </p>
         </div>
-
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setEmptyPreview((prev) => !prev)}
-        >
-          {emptyPreview ? "Tampilkan Data Lahan" : "Pratinjau Empty State"}
-        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -127,7 +100,6 @@ export function ManajemenLahanClient() {
                 variant="primary"
                 size="md"
                 onClick={() => {
-                  setEmptyPreview(false);
                   document.getElementById("lh-nama")?.focus();
                 }}
               >
@@ -223,6 +195,9 @@ export function ManajemenLahanClient() {
             noValidate
             className="mt-5 flex flex-col gap-4"
           >
+            {editing ? (
+              <input type="hidden" name="editingId" value={editing.id} />
+            ) : null}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="lh-nama" className="text-xs font-bold text-ink">
                 Nama Petak Lahan

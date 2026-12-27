@@ -179,6 +179,11 @@ export function MonthlyBarChartCard({
   const plotRef = React.useRef<HTMLDivElement | null>(null);
   const [plotWidth, setPlotWidth] = React.useState<number>(560);
 
+  const hasData = React.useMemo(
+    () => bars.some((b) => b.pct > 6),
+    [bars]
+  );
+
   const defaultIdx = React.useMemo(() => {
     const found = bars.findIndex((b) => b.isHighlight);
     return found >= 0 ? found : Math.max(0, bars.length - 1);
@@ -301,39 +306,52 @@ export function MonthlyBarChartCard({
         {/* Band A: Ruang atas khusus tooltip mengambang (0% menimpa batang tertinggi) */}
         <div
           style={{ height: `${HEADROOM_H}px` }}
-          className="relative w-full"
+          className="relative flex w-full items-center justify-center"
         >
-          {/* Tooltip Solid #11120D yang terkunci di dalam batas lebar kartu */}
-          <motion.div
-            initial={prefersReduced ? false : { opacity: 0, y: 6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1, x: clampedTooltipX }}
-            transition={springTransition}
-            style={{ width: `${TOOLTIP_WIDTH}px` }}
-            className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col gap-1.5 rounded-[14px] bg-ink px-3.5 py-2.5 text-[11px] leading-snug text-surface shadow-tooltip will-change-transform"
-          >
-            <p className="font-bold text-lime">{activeMonthTitle}</p>
-            <div className="flex items-center justify-between gap-3 tabular-nums">
-              <span className="text-sage">{highlightMetricLabel}</span>
-              <span className="font-bold text-surface">{activeValueText}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3 tabular-nums">
-              <span className="text-sage">{highlightDeltaLabel}</span>
-              <span className="font-bold text-lime">{activeDeltaText}</span>
-            </div>
-          </motion.div>
+          {hasData ? (
+            <>
+              {/* Tooltip Solid #11120D yang terkunci di dalam batas lebar kartu */}
+              <motion.div
+                initial={
+                  prefersReduced ? false : { opacity: 0, y: 6, scale: 0.97 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1, x: clampedTooltipX }}
+                transition={springTransition}
+                style={{ width: `${TOOLTIP_WIDTH}px` }}
+                className="pointer-events-none absolute top-0 left-0 z-10 flex flex-col gap-1.5 rounded-[14px] bg-ink px-3.5 py-2.5 text-[11px] leading-snug text-surface shadow-tooltip will-change-transform"
+              >
+                <p className="font-bold text-lime">{activeMonthTitle}</p>
+                <div className="flex items-center justify-between gap-3 tabular-nums">
+                  <span className="text-sage">{highlightMetricLabel}</span>
+                  <span className="font-bold text-surface">
+                    {activeValueText}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 tabular-nums">
+                  <span className="text-sage">{highlightDeltaLabel}</span>
+                  <span className="font-bold text-lime">{activeDeltaText}</span>
+                </div>
+              </motion.div>
 
-          {/* Garis penunjuk tipis (leader line) dari bawah tooltip ke puncak batang aktif */}
-          <motion.div
-            aria-hidden="true"
-            initial={false}
-            animate={{ x: barCenterX, height: leaderHeight }}
-            transition={springTransition}
-            style={{ top: `${LEADER_START_Y}px` }}
-            className="pointer-events-none absolute left-0 z-10 flex -translate-x-1/2 flex-col items-center will-change-transform"
-          >
-            <span className="w-[1.5px] flex-1 bg-ink/45" />
-            <span className="h-2 w-2 shrink-0 rounded-full bg-ink ring-2 ring-surface" />
-          </motion.div>
+              {/* Garis penunjuk tipis (leader line) dari bawah tooltip ke puncak batang aktif */}
+              <motion.div
+                aria-hidden="true"
+                initial={false}
+                animate={{ x: barCenterX, height: leaderHeight }}
+                transition={springTransition}
+                style={{ top: `${LEADER_START_Y}px` }}
+                className="pointer-events-none absolute left-0 z-[5] flex -translate-x-1/2 flex-col items-center will-change-transform"
+              >
+                <span className="w-[1.5px] flex-1 bg-ink/45" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-ink ring-2 ring-surface" />
+              </motion.div>
+            </>
+          ) : (
+            <div className="rounded-[14px] bg-surface-soft px-4 py-2.5 text-center text-xs font-medium text-ink-muted">
+              Belum ada volume bulanan tercatat. Grafik akan terisi otomatis
+              setelah transaksi berjalan.
+            </div>
+          )}
         </div>
 
         {/* Band B: Area Deretan Batang Jan–Des (gap-0 + px per slot agar pusat batang presisi 0px dengan leader line) */}

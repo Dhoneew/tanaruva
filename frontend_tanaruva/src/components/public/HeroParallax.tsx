@@ -120,7 +120,8 @@ export function HeroParallax() {
     offset: ["start 76px", "end end"],
   });
 
-  const activeExpand = isDesktopLg && !prefersReduced;
+  const activeExpand = !prefersReduced;
+  const activeMouse = isDesktopLg && !prefersReduced;
 
   // Mouse-follow parallax ringan untuk 3 lapisan daun di desktop (0 re-render per pointer move)
   const rawMouseX = useMotionValue(0);
@@ -129,7 +130,7 @@ export function HeroParallax() {
   const smoothMouseY = useSpring(rawMouseY, { stiffness: 60, damping: 20 });
 
   const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!activeExpand || e.pointerType !== "mouse") return;
+    if (!activeMouse || e.pointerType !== "mouse") return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
@@ -143,8 +144,8 @@ export function HeroParallax() {
     rawMouseY.set(0);
   };
 
-  // 1. Ekspansi bingkai poster -> hampir penuh tepi layar (tuntas di progress 0.65)
-  const frameClipPath = useTransform(
+  // 1. Ekspansi bingkai poster -> hampir penuh tepi layar (aktif di HP, tablet, dan desktop)
+  const desktopClipPath = useTransform(
     scrollYProgress,
     [0, 0.65],
     [
@@ -152,6 +153,15 @@ export function HeroParallax() {
       "inset(0px 14px 0px 14px round 20px)",
     ]
   );
+  const mobileClipPath = useTransform(
+    scrollYProgress,
+    [0, 0.65],
+    [
+      "inset(10px 14px 12px 14px round 26px)",
+      "inset(0px 4px 0px 4px round 18px)",
+    ]
+  );
+  const frameClipPath = isDesktopLg ? desktopClipPath : mobileClipPath;
 
   // 2. Foto sawah terasering zoom-out kuat (1.26 -> 1.05) + paralaks aman (-4% -> 4%) di dalam bleed h-[120%]
   const bgScale = useTransform(scrollYProgress, [0, 1], [1.26, 1.05]);
@@ -160,16 +170,35 @@ export function HeroParallax() {
   // 3. Veil kontras lembut yang menguat saat bingkai mengembang agar teks tetap tajam
   const veilOpacity = useTransform(scrollYProgress, [0, 0.75], [0, 0.75]);
 
-  // 4. Kedalaman judul + CTA saat bingkai mengembang (y: 24 -> -18, scale: 0.94 -> 1.03)
-  const heroHeadY = useTransform(scrollYProgress, [0, 0.8], [24, -18]);
-  const heroHeadScale = useTransform(scrollYProgress, [0, 0.8], [0.94, 1.03]);
+  // 4. Kedalaman judul + CTA saat bingkai mengembang (adaptif mobile & desktop)
+  const desktopHeadY = useTransform(scrollYProgress, [0, 0.8], [24, -18]);
+  const mobileHeadY = useTransform(scrollYProgress, [0, 0.8], [10, -8]);
+  const heroHeadY = isDesktopLg ? desktopHeadY : mobileHeadY;
 
-  // 5. Data-fly kartu sorotan bawah terpisah kuat (kiri -56px/-2deg, kanan +56px/+2deg, y +20px)
-  const leftCardX = useTransform(scrollYProgress, [0, 0.75], [0, -56]);
-  const leftCardRotate = useTransform(scrollYProgress, [0, 0.75], [0, -2]);
-  const rightCardX = useTransform(scrollYProgress, [0, 0.75], [0, 56]);
-  const rightCardRotate = useTransform(scrollYProgress, [0, 0.75], [0, 2]);
-  const cardsFlyY = useTransform(scrollYProgress, [0, 0.75], [0, 20]);
+  const desktopHeadScale = useTransform(scrollYProgress, [0, 0.8], [0.94, 1.03]);
+  const mobileHeadScale = useTransform(scrollYProgress, [0, 0.8], [0.97, 1.02]);
+  const heroHeadScale = isDesktopLg ? desktopHeadScale : mobileHeadScale;
+
+  // 5. Data-fly kartu sorotan bawah terpisah halus (desktop ±56px/±2deg, mobile ±14px/±1.2deg)
+  const desktopLeftX = useTransform(scrollYProgress, [0, 0.75], [0, -56]);
+  const mobileLeftX = useTransform(scrollYProgress, [0, 0.75], [0, -14]);
+  const leftCardX = isDesktopLg ? desktopLeftX : mobileLeftX;
+
+  const desktopLeftRot = useTransform(scrollYProgress, [0, 0.75], [0, -2]);
+  const mobileLeftRot = useTransform(scrollYProgress, [0, 0.75], [0, -1.2]);
+  const leftCardRotate = isDesktopLg ? desktopLeftRot : mobileLeftRot;
+
+  const desktopRightX = useTransform(scrollYProgress, [0, 0.75], [0, 56]);
+  const mobileRightX = useTransform(scrollYProgress, [0, 0.75], [0, 14]);
+  const rightCardX = isDesktopLg ? desktopRightX : mobileRightX;
+
+  const desktopRightRot = useTransform(scrollYProgress, [0, 0.75], [0, 2]);
+  const mobileRightRot = useTransform(scrollYProgress, [0, 0.75], [0, 1.2]);
+  const rightCardRotate = isDesktopLg ? desktopRightRot : mobileRightRot;
+
+  const desktopCardsY = useTransform(scrollYProgress, [0, 0.75], [0, 20]);
+  const mobileCardsY = useTransform(scrollYProgress, [0, 0.75], [0, 10]);
+  const cardsFlyY = isDesktopLg ? desktopCardsY : mobileCardsY;
 
   return (
     <section
@@ -178,17 +207,17 @@ export function HeroParallax() {
       onPointerLeave={handleHeroPointerLeave}
       className={[
         "relative w-full",
-        prefersReduced ? "" : "lg:h-[210vh]",
+        prefersReduced ? "" : "h-[175vh] lg:h-[210vh]",
       ]
         .filter(Boolean)
         .join(" ")}
     >
       <div
         className={[
-          "w-full px-3 pt-2 pb-0 sm:px-6",
+          "w-full",
           prefersReduced
-            ? ""
-            : "lg:sticky lg:top-[76px] lg:flex lg:h-[calc(100svh-84px)] lg:min-h-[600px] lg:w-full lg:items-stretch lg:px-0 lg:pt-0 lg:pb-0",
+            ? "px-3 pt-2 pb-0 sm:px-6"
+            : "sticky top-[76px] flex h-[calc(100svh-76px)] min-h-[600px] w-full items-stretch px-0 pt-0 pb-0 lg:h-[calc(100svh-84px)]",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -196,10 +225,10 @@ export function HeroParallax() {
         <motion.div
           style={activeExpand ? { clipPath: frameClipPath } : undefined}
           className={[
-            "relative mx-auto flex min-h-[560px] w-full flex-col justify-between overflow-hidden rounded-t-[28px] rounded-b-[20px] bg-sage sm:min-h-[640px]",
+            "relative mx-auto flex w-full flex-col justify-between overflow-hidden bg-sage",
             prefersReduced
-              ? "max-w-[1360px] lg:min-h-[680px]"
-              : "max-w-[1360px] lg:h-full lg:min-h-0 lg:max-w-none lg:rounded-none",
+              ? "min-h-[560px] max-w-[1360px] rounded-t-[28px] rounded-b-[20px] sm:min-h-[640px] lg:min-h-[680px]"
+              : "h-full min-h-0 max-w-none rounded-none",
           ].join(" ")}
         >
           {/* Latar Foto Terasering Kabupaten Malang: bleed vertikal -top-[10%] h-[120%] agar 0 celah */}
@@ -266,15 +295,15 @@ export function HeroParallax() {
                 ? { y: heroHeadY, scale: heroHeadScale }
                 : undefined
             }
-            className="relative z-20 mx-auto flex max-w-3xl flex-col items-center px-5 pt-10 text-center will-change-transform sm:px-8 sm:pt-14 lg:pt-[68px]"
+            className="relative z-20 mx-auto flex max-w-3xl flex-col items-center px-6 pt-6 text-center will-change-transform sm:px-8 sm:pt-12 lg:pt-[68px]"
           >
-            <span className="mb-4 inline-flex items-center rounded-full bg-lime px-3.5 py-1.5 text-xs font-bold tracking-wide text-ink sm:hidden">
+            <span className="mb-2.5 inline-flex items-center rounded-full bg-lime px-3 py-1 text-[11px] font-bold tracking-wide text-ink sm:hidden">
               KABUPATEN MALANG · 33 KECAMATAN
             </span>
 
             <h1
               aria-label={HERO_HEADLINE}
-              className="font-display text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em] text-ink sm:text-[52px] lg:text-[60px]"
+              className="font-display text-[29px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[52px] sm:leading-[1.05] lg:text-[60px]"
             >
               {prefersReduced ? (
                 HERO_HEADLINE
@@ -331,13 +360,13 @@ export function HeroParallax() {
                 damping: 18,
                 delay: 0.2,
               }}
-              className="mt-4 max-w-xl text-base leading-relaxed font-medium text-ink/90 sm:text-lg"
+              className="mt-3.5 max-w-[300px] text-[14.5px] leading-relaxed font-medium text-ink/90 sm:mt-4 sm:max-w-xl sm:text-lg"
             >
               Atur rencana tanam sesuai kuota wilayah dan kebutuhan pasar
               Kabupaten Malang.
             </motion.p>
 
-            {/* Grup CTA Terpusat: 1 CTA Primer Solid #11120D (radial pill hover -> #1E4D16) + 1 Sekunder */}
+            {/* Grup CTA Terpusat: stack ramping di HP, pill horizontal rapi di sm+ */}
             <motion.div
               initial={prefersReduced ? false : { y: 20, scale: 0.96 }}
               animate={{ y: 0, scale: 1 }}
@@ -347,11 +376,11 @@ export function HeroParallax() {
                 damping: 18,
                 delay: 0.28,
               }}
-              className="mt-7 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-surface/95 p-1.5 shadow-modal"
+              className="mt-4 flex w-full max-w-[276px] flex-col items-stretch gap-1.5 rounded-[20px] bg-surface/95 p-1.5 shadow-modal sm:mt-7 sm:inline-flex sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-2 sm:rounded-full sm:p-1.5"
             >
               <Link
                 href="/peta-pangan"
-                className="group/cta relative isolate inline-flex min-h-11 items-center justify-center overflow-hidden rounded-full bg-ink px-6 text-sm font-semibold text-surface transition-transform duration-200 active:scale-[0.97]"
+                className="group/cta relative isolate inline-flex min-h-11 w-full items-center justify-center overflow-hidden rounded-full bg-ink px-6 text-sm font-semibold text-surface transition-transform duration-200 active:scale-[0.97] sm:w-auto"
               >
                 <span
                   aria-hidden="true"
@@ -361,15 +390,15 @@ export function HeroParallax() {
               </Link>
               <Link
                 href="/daftar"
-                className="inline-flex min-h-11 items-center justify-center rounded-full px-6 text-sm font-semibold text-ink transition-[background-color,transform] duration-200 hover:bg-surface-soft active:scale-[0.98]"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-surface-soft/85 px-6 text-sm font-semibold text-ink transition-[background-color,transform] duration-200 hover:bg-surface-soft active:scale-[0.98] sm:w-auto sm:bg-transparent"
               >
                 Mulai Sekarang
               </Link>
             </motion.div>
           </motion.div>
 
-          {/* Kartu Sorotan Bawah Kiri & Kanan (margin sinkron dengan inset 8.5% / 44px agar 0% terpotong & tetap di atas kabut) */}
-          <div className="relative z-20 mx-auto mt-10 grid w-full grid-cols-1 gap-4 px-5 pb-8 sm:mt-16 sm:grid-cols-12 sm:items-end sm:px-8 sm:pb-10 lg:mt-6 lg:px-[calc(8.5%+28px)] lg:pb-[78px]">
+          {/* Kartu Sorotan Bawah Kiri & Kanan */}
+          <div className="relative z-20 mx-auto mt-4 grid w-full grid-cols-1 gap-2.5 px-6 pb-6 sm:mt-12 sm:grid-cols-12 sm:items-end sm:gap-4 sm:px-8 sm:pb-10 lg:mt-6 lg:px-[calc(8.5%+28px)] lg:pb-[78px]">
             <motion.div
               style={
                 activeExpand
@@ -379,21 +408,21 @@ export function HeroParallax() {
               className="will-change-transform sm:col-span-5 lg:col-span-4"
             >
               <motion.div
-                initial={prefersReduced ? false : { y: 20, scale: 0.96 }}
-                animate={{ y: 0, scale: 1 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 20, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{
                   type: "spring",
                   stiffness: 200,
                   damping: 18,
                   delay: 0.34,
                 }}
-                className="rounded-[20px] bg-surface/95 p-5 shadow-card transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-modal"
+                className="rounded-[18px] bg-surface/95 p-3.5 shadow-card transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-modal sm:rounded-[20px] sm:p-5"
               >
-                <p className="text-sm leading-relaxed font-medium text-ink">
+                <p className="text-[12.5px] leading-relaxed font-medium text-ink sm:text-sm">
                   &ldquo;Data kuota tanam yang jelas membuat kami tidak lagi
                   menanam sambil menebak harga saat panen tiba.&rdquo;
                 </p>
-                <span className="mt-3 inline-flex items-center rounded-full bg-aman-bg px-3 py-1 text-xs font-bold text-forest">
+                <span className="mt-2 inline-flex items-center rounded-full bg-aman-bg px-2.5 py-0.5 text-[11px] font-bold text-forest sm:mt-3 sm:px-3 sm:py-1 sm:text-xs">
                   Gapoktan Tani Maju Pujon
                 </span>
               </motion.div>
@@ -410,25 +439,25 @@ export function HeroParallax() {
               className="will-change-transform sm:col-span-5 lg:col-span-4"
             >
               <motion.div
-                initial={prefersReduced ? false : { y: 20, scale: 0.96 }}
-                animate={{ y: 0, scale: 1 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 20, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{
                   type: "spring",
                   stiffness: 200,
                   damping: 18,
                   delay: 0.4,
                 }}
-                className="rounded-[20px] bg-surface/95 p-5 shadow-card transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-modal"
+                className="rounded-[18px] bg-surface/95 p-3.5 shadow-card transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-modal sm:rounded-[20px] sm:p-5"
               >
                 <div className="flex items-baseline gap-2.5">
-                  <span className="font-display text-4xl font-extrabold leading-none text-ink tabular-nums">
+                  <span className="font-display text-3xl font-extrabold leading-none text-ink tabular-nums sm:text-4xl">
                     33
                   </span>
-                  <span className="text-xs font-medium text-ink-muted">
+                  <span className="text-[11px] font-medium text-ink-muted sm:text-xs">
                     Kecamatan di Kabupaten Malang
                   </span>
                 </div>
-                <p className="mt-2 font-display text-base font-bold leading-snug text-ink">
+                <p className="mt-1.5 font-display text-sm font-bold leading-snug text-ink sm:mt-2 sm:text-base">
                   Satu Peta Pangan Terpadu untuk Hulu dan Hilir
                 </p>
               </motion.div>

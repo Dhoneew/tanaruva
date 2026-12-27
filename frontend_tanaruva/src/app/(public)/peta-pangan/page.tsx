@@ -5,6 +5,7 @@ import {
   type PetaTab,
 } from "@/components/public/PetaPanganInteractive";
 import { MapSkeleton } from "@/components/ui";
+import { fetchKecamatanListLive } from "@/lib/public-api";
 
 export const metadata: Metadata = {
   title: "Peta Pangan Publik 33 Kecamatan Kabupaten Malang",
@@ -29,7 +30,10 @@ async function PetaPanganContent({
 }: {
   searchParams: PetaPanganPageProps["searchParams"];
 }) {
-  const params = await searchParams;
+  const [params, kecamatanList] = await Promise.all([
+    searchParams,
+    fetchKecamatanListLive(),
+  ]);
   const initialTab: PetaTab = params.tab === "neraca" ? "neraca" : "zonasi";
   const initialView = params.view === "tabel" ? "tabel" : "peta";
 
@@ -39,6 +43,7 @@ async function PetaPanganContent({
       initialView={initialView}
       initialKecamatanId={params.kecamatan}
       initialKomoditas={params.komoditas}
+      kecamatanList={kecamatanList}
     />
   );
 }

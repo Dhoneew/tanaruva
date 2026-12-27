@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { OnboardingFlow } from "@/components/auth/OnboardingFlow";
 import { SkeletonBlock } from "@/components/ui";
-import type { UserRole } from "@/lib/mock-data";
+import { getRoleHomePath, getSession } from "@/lib/dal";
+import type { UserRole } from "@/lib/domain";
 
 export const metadata: Metadata = {
   title: "Pilih Peran & Lengkapi Profil",
@@ -19,14 +21,22 @@ async function OnboardingContent({
 }: {
   searchParams: OnboardingPageProps["searchParams"];
 }) {
+  const session = await getSession();
+  if (session?.onboardingSelesai) {
+    redirect(getRoleHomePath(session.role));
+  }
+
   const params = await searchParams;
   const validRoles: UserRole[] = ["petani", "mitra_serap", "pemantau"];
   const initialRole: UserRole = validRoles.includes(params.peran as UserRole)
     ? (params.peran as UserRole)
-    : "petani";
+    : session?.role ?? "petani";
 
   return (
-    <OnboardingFlow initialRole={initialRole} initialNama={params.nama} />
+    <OnboardingFlow
+      initialRole={initialRole}
+      initialNama={params.nama ?? session?.profile.nama}
+    />
   );
 }
 

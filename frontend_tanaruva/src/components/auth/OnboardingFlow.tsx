@@ -13,12 +13,13 @@ import {
   Toast,
 } from "@/components/ui";
 import {
+  ajukanAksesPemantauAction,
   completeOnboardingAction,
+  verifyKodeInstansiAction,
   type AuthFormState,
 } from "@/lib/auth-actions";
-import type { UserRole } from "@/lib/mock-data";
+import type { UserRole } from "@/lib/domain";
 import { KECAMATAN_MALANG_33 } from "@/lib/public-data";
-import { kodeInstansiRegex } from "@/lib/schemas";
 
 const INITIAL_STATE: AuthFormState = { status: "idle" };
 
@@ -40,8 +41,8 @@ const ROLE_OPTIONS = [
   },
   {
     id: "mitra_serap" as const,
-    badge: "HILIR, LANGSUNG AKTIF",
-    badgeActive: "DIPILIH, LANGSUNG AKTIF",
+    badge: "HILIR, VERIFIKASI DTPHP",
+    badgeActive: "DIPILIH, VERIFIKASI DTPHP",
     title: "Mitra Serap",
     desc: "Pasang kebutuhan pratanam dan cari panen siap serap.",
     selectLabel: "Pilih: Mitra Serap",
@@ -66,45 +67,60 @@ export function OnboardingFlow({
 }: OnboardingFlowProps) {
   const [role, setRole] = React.useState<UserRole>(initialRole);
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
-  const [kodeInstansi, setKodeInstansi] = React.useState("MLG-DTPHP-2026-8841");
-  const [kodeStatus, setKodeStatus] = React.useState<
-    "idle" | "valid" | "invalid"
-  >("valid");
-  const [adminToastOpen, setAdminToastOpen] = React.useState(false);
+  const [kodeInstansi, setKodeInstansi] = React.useState("");
+  const [kodeResult, setKodeResult] = React.useState<{
+    status: "idle" | "valid" | "invalid";
+    message: string;
+  }>({ status: "idle", message: "" });
+  const [isVerifyingKode, startVerifyKode] = React.useTransition();
+  const [isRequestingAccess, startRequestAccess] = React.useTransition();
+  const [adminToast, setAdminToast] = React.useState<{
+    open: boolean;
+    variant: "success" | "error";
+    title: string;
+    description: string;
+  }>({
+    open: false,
+    variant: "success",
+    title: "",
+    description: "",
+  });
 
   const [state, formAction, isPending] = React.useActionState(
     completeOnboardingAction,
     INITIAL_STATE
   );
 
-  const defaultNama =
-    initialNama ||
-    (role === "petani"
-      ? "Slamet Widodo"
-      : role === "mitra_serap"
-      ? "CV Pangan Sejahtera Malang"
-      : "Ir. Hendra Wijaya");
-
-  const defaultWhatsapp =
-    role === "petani"
-      ? "+62 813-3300-1122"
-      : role === "mitra_serap"
-      ? "+62 811-2233-4455"
-      : "+62 812-3456-7890";
-
-  const defaultWilayah =
-    role === "petani"
-      ? "Kec. Pujon, Desa Pandesari"
-      : role === "mitra_serap"
-      ? "Pujon, Dau, Poncokusumo, Kepanjen"
-      : "33 Kecamatan Kabupaten Malang";
-
   const handleVerifyKode = () => {
-    if (kodeInstansiRegex.test(kodeInstansi.trim())) {
-      setKodeStatus("valid");
-    } else {
-      setKodeStatus("invalid");
-    }
+    startVerifyKode(async () => {
+      const res = await verifyKodeInstansiAction(kodeInstansi);
+      setKodeResult({
+        status: res.valid ? "valid" : "invalid",
+        message: res.message,
+      });
+    });
+  };
+
+  const handleRequestAdminAccess = () => {
+    const orgEl = document.getElementById("onb-org") as HTMLInputElement | null;
+    const waEl = document.getElementById("onb-wa") as HTMLInputElement | null;
+    const wilEl = document.getElementById(
+      "onb-wilayah"
+    ) as HTMLInputElement | null;
+
+    startRequestAccess(async () => {
+      const res = await ajukanAksesPemantauAction({
+        organisasi: orgEl?.value,
+        whatsapp: waEl?.value,
+        wilayah: wilEl?.value,
+      });
+      setAdminToast({
+        open: true,
+        variant: res.ok ? "success" : "error",
+        title: res.title,
+        description: res.message,
+      });
+    });
   };
 
   const step2Label =
@@ -140,7 +156,6 @@ export function OnboardingFlow({
             </span>
           </Link>
 
-          {/* Stepper 3-Langkah Seragam */}
           <ol
             aria-label="Tahapan onboarding"
             className="flex flex-wrap items-center gap-1 rounded-full bg-surface p-1.5 shadow-card-sm"
@@ -178,7 +193,6 @@ export function OnboardingFlow({
         </div>
       </header>
 
-      {/* Isi Utama Onboarding */}
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 pt-2 pb-14 sm:px-8">
         <div>
           <h1 className="font-display text-3xl font-bold leading-tight text-ink sm:text-[36px]">
@@ -190,7 +204,7 @@ export function OnboardingFlow({
           </p>
         </div>
 
-        {/* 3 Kartu Peran — Peran aktif hijau lembut, tombol lain outline #11120D */}
+        {/* 3 Kartu Peran */}
         <section
           aria-label="Pilihan peran Tanaruva"
           className="grid grid-cols-1 gap-5 md:grid-cols-3"
@@ -248,7 +262,7 @@ export function OnboardingFlow({
           })}
         </section>
 
-        {/* Form Lengkap Profil + Validasi Kode Instansi (khusus Pemantau) */}
+        {/* Form Lengkap Profil + Validasi Kode Instansi Live ke DB */}
         <form
           action={formAction}
           onFocus={() => {
@@ -259,7 +273,6 @@ export function OnboardingFlow({
         >
           <input type="hidden" name="peran" value={role} />
 
-          {/* Panel Khusus Pemantau: Validasi Kode Instansi MLG-DTPHP-YYYY-XXXX */}
           {role === "pemantau" ? (
             <section className="flex flex-col gap-4 rounded-[24px] bg-aman-soft p-6 shadow-card-sm sm:p-7">
               <div>
@@ -267,8 +280,9 @@ export function OnboardingFlow({
                   Kode Akses Instansi Pemantau
                 </h2>
                 <p className="mt-1 text-sm text-ink-muted">
-                  Mencegah akun publik mengubah status verifikasi lahan atau
-                  kuota makro wilayah.
+                  Masukkan kode resmi yang diterbitkan DTPHP Kabupaten Malang
+                  untuk mencegah akun publik mengubah verifikasi atau kuota
+                  makro wilayah.
                 </p>
               </div>
 
@@ -280,17 +294,19 @@ export function OnboardingFlow({
                   value={kodeInstansi}
                   onChange={(e) => {
                     setKodeInstansi(e.target.value.toUpperCase());
-                    setKodeStatus("idle");
+                    setKodeResult({ status: "idle", message: "" });
                   }}
-                  placeholder="MLG-DTPHP-2026-8841"
+                  placeholder="Contoh: MLG-DTPHP-2026-XXXX"
                   aria-label="Kode Akses Instansi Pemantau"
-                  className="min-h-12 flex-1 rounded-full bg-surface px-5 text-sm font-bold tracking-wide text-ink tabular-nums placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
+                  className="min-h-12 flex-1 rounded-full bg-surface px-5 text-sm font-bold tracking-wide text-ink tabular-nums placeholder:font-normal placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                 />
                 <div className="flex flex-wrap gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
                     size="md"
+                    isLoading={isVerifyingKode}
+                    loadingLabel="Memeriksa..."
                     onClick={handleVerifyKode}
                   >
                     Verifikasi Kode Instansi
@@ -299,28 +315,28 @@ export function OnboardingFlow({
                     type="button"
                     variant="secondary"
                     size="md"
-                    onClick={() => setAdminToastOpen(true)}
+                    isLoading={isRequestingAccess}
+                    loadingLabel="Mengirim..."
+                    onClick={handleRequestAdminAccess}
                   >
                     Ajukan Akses Admin
                   </Button>
                 </div>
               </div>
 
-              {kodeStatus === "valid" ? (
+              {kodeResult.status === "valid" ? (
                 <p className="text-xs font-bold text-forest">
-                  Kode valid: DTPHP Kabupaten Malang, sisa kuota aktivasi 16
-                  akun.
+                  {kodeResult.message}
                 </p>
-              ) : kodeStatus === "invalid" || state.fieldErrors?.kodeInstansi ? (
+              ) : kodeResult.status === "invalid" ||
+                state.fieldErrors?.kodeInstansi ? (
                 <p className="text-xs font-bold text-penuh-text">
-                  {state.fieldErrors?.kodeInstansi ??
-                    "Format kode harus MLG-DTPHP-YYYY-XXXX (contoh: MLG-DTPHP-2026-8841)."}
+                  {state.fieldErrors?.kodeInstansi ?? kodeResult.message}
                 </p>
               ) : null}
             </section>
           ) : null}
 
-          {/* Kartu Lengkapi Profil Awal */}
           <section className="flex flex-col gap-5 rounded-[24px] bg-surface p-6 shadow-card sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -335,7 +351,7 @@ export function OnboardingFlow({
                   {role === "petani"
                     ? "Nomor WhatsApp disamarkan di peta publik dan hanya tampil saat Anda terima tawaran."
                     : role === "mitra_serap"
-                    ? "Profil usaha Anda akan tampil bagi petani saat mencocokkan jadwal panen."
+                    ? "Profil usaha Anda akan ditinjau Pemantau DTPHP dan tampil bagi petani saat mencocokkan jadwal panen."
                     : "Khusus petugas DTPHP dan penyuluh Kabupaten Malang untuk menjaga akurasi data."}
                 </p>
               </div>
@@ -350,10 +366,7 @@ export function OnboardingFlow({
               </div>
             ) : null}
 
-            <div
-              key={role}
-              className="grid grid-cols-1 gap-4 md:grid-cols-3"
-            >
+            <div key={role} className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="onb-nama"
@@ -368,8 +381,13 @@ export function OnboardingFlow({
                   name="namaLengkap"
                   type="text"
                   required
-                  defaultValue={defaultNama}
-                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink focus:outline-2 focus:outline-forest"
+                  defaultValue={initialNama}
+                  placeholder={
+                    role === "mitra_serap"
+                      ? "Contoh: CV Pangan Sejahtera"
+                      : "Masukkan nama lengkap Anda"
+                  }
+                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                 />
                 {state.fieldErrors?.namaLengkap ? (
                   <p className="text-xs font-medium text-penuh-text">
@@ -406,8 +424,13 @@ export function OnboardingFlow({
                     name="wilayah"
                     type="text"
                     required
-                    defaultValue={defaultWilayah}
-                    className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink focus:outline-2 focus:outline-forest"
+                    defaultValue=""
+                    placeholder={
+                      role === "mitra_serap"
+                        ? "Contoh: Pujon, Dau, Kepanjen"
+                        : "Contoh: 33 Kecamatan Kabupaten Malang"
+                    }
+                    className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                   />
                 )}
                 {state.fieldErrors?.wilayah ? (
@@ -431,8 +454,9 @@ export function OnboardingFlow({
                   name="whatsapp"
                   type="tel"
                   required
-                  defaultValue={defaultWhatsapp}
-                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink tabular-nums focus:outline-2 focus:outline-forest"
+                  defaultValue=""
+                  placeholder="Contoh: +62 812-3456-7890"
+                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink tabular-nums placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                 />
                 {state.fieldErrors?.whatsapp ? (
                   <p className="text-xs font-medium text-penuh-text">
@@ -449,23 +473,24 @@ export function OnboardingFlow({
                   className="text-xs font-bold text-ink"
                 >
                   {role === "petani"
-                    ? "Nama Kelompok Tani (opsional)"
+                    ? "Nama Kelompok Tani / Gapoktan (opsional)"
                     : role === "mitra_serap"
                     ? "Jenis Pembeli / Usaha"
-                    : "NIP atau Nomor Petugas"}
+                    : "Unit Instansi atau NIP Petugas"}
                 </label>
                 <input
                   id="onb-org"
                   name="organisasi"
                   type="text"
-                  defaultValue={
+                  defaultValue=""
+                  placeholder={
                     role === "petani"
-                      ? "Gapoktan Tani Maju Pujon"
+                      ? "Contoh: Gapoktan Tani Maju"
                       : role === "mitra_serap"
-                      ? "Grosir & Pengolahan Hortikultura"
-                      : "19840512 201001 1 014"
+                      ? "Contoh: Grosir & Pengolahan Hortikultura"
+                      : "Contoh: DTPHP Kab. Malang / NIP"
                   }
-                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink focus:outline-2 focus:outline-forest"
+                  className="min-h-12 w-full rounded-[14px] bg-surface-soft px-4 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                 />
               </div>
 
@@ -478,7 +503,6 @@ export function OnboardingFlow({
               </div>
             </div>
 
-            {/* 1 CTA Primer Solid #11120D di seluruh layar Onboarding */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button
                 type="submit"
@@ -495,12 +519,16 @@ export function OnboardingFlow({
       </main>
 
       <Toast
-        open={adminToastOpen}
-        variant="success"
-        badgeLabel="Pengajuan Terkirim"
-        title="Permintaan Kode Akses Admin Dinas Dicatat"
-        description="Tim DTPHP Kabupaten Malang akan memverifikasi NIP Anda maksimal 1x24 jam kerja. Untuk demo, gunakan MLG-DTPHP-2026-8841."
-        onClose={() => setAdminToastOpen(false)}
+        open={adminToast.open}
+        variant={adminToast.variant}
+        badgeLabel={
+          adminToast.variant === "success"
+            ? "Pengajuan Akses Pemantau"
+            : "Perlu Perhatian"
+        }
+        title={adminToast.title}
+        description={adminToast.description}
+        onClose={() => setAdminToast((prev) => ({ ...prev, open: false }))}
       />
     </div>
   );

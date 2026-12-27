@@ -30,7 +30,7 @@ export const registerSchema = z.object({
   }),
 });
 
-export const kodeInstansiRegex = /^MLG-DTPHP-\d{4}-\d{4}$/;
+export const kodeInstansiRegex = /^MLG-DTPHP-\d{4}-[A-Z0-9]{4,8}$/;
 
 export const onboardingRoleSchema = z
   .object({

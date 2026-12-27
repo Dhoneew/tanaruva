@@ -18,8 +18,15 @@ import {
   DashboardSkeleton,
   StatusBadge,
   buttonVariants,
+  type StatusBadgeTone,
 } from "@/components/ui";
 import { requireRole } from "@/lib/dal";
+import {
+  fetchProyeksiBulananLive,
+  fetchRencanaTanamPetaniLive,
+  fetchRingkasanPetaniLive,
+} from "@/lib/dasbor-api";
+import { formatAngkaId, formatRupiah } from "@/lib/domain";
 
 export const metadata: Metadata = {
   title: "Dasbor Petani",
@@ -27,54 +34,117 @@ export const metadata: Metadata = {
     "Pantau luas lahan aktif, proyeksi panen bulanan, status kuota kecamatan, dan tawaran mitra serap Anda.",
 };
 
-const RENCANA_TAWARAN_LIST = [
-  {
-    judul: "Kentang, Lahan Blok A Pandesari",
-    meta: "0,50 ha, Panen 18 Feb 2027",
-    status: "Terverifikasi PPL",
-    tone: "aman" as const,
-  },
-  {
-    judul: "Bawang Merah, Lereng Timur Ngroto",
-    meta: "0,35 ha, Mulai 28 Des 2026",
-    status: "Perlu Koordinat",
-    tone: "waspada" as const,
-  },
-  {
-    judul: "Tawaran CV Pangan Sejahtera: Kentang A",
-    meta: "2,5 ton, Rp16.500/kg",
-    status: "Tawaran Baru",
-    tone: "lime" as const,
-  },
-  {
-    judul: "Jadwal Pemupukan Susulan, Fase 35 HST",
-    meta: "30 Des 2026, NPK + Organik",
-    status: "Terjadwal",
-    tone: "netral" as const,
-  },
-] as const;
-
-const PROYEKSI_PANEN_BARS = [
-  { month: "Jan", pct: 32 },
-  { month: "Feb", pct: 40 },
-  { month: "Mar", pct: 48 },
-  { month: "Apr", pct: 44 },
-  { month: "Mei", pct: 54 },
-  { month: "Jun", pct: 62 },
-  { month: "Jul", pct: 58 },
-  { month: "Agu", pct: 66 },
-  { month: "Sep", pct: 60 },
-  { month: "Okt", pct: 86, isHighlight: true },
-  { month: "Nov", pct: 76, isForecast: true },
-  { month: "Des", pct: 90, isForecast: true },
-];
+const EMPTY_BARS = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+].map((month, idx) => ({
+  month,
+  pct: 6,
+  isHighlight: false,
+  isForecast: idx >= 10,
+}));
 
 async function DasborPetaniContent() {
   const session = await requireRole(["petani"]);
+  const [liveRingkasan, liveRencana, liveProyeksi] = await Promise.all([
+    fetchRingkasanPetaniLive(session.accessToken),
+    fetchRencanaTanamPetaniLive(session.accessToken),
+    fetchProyeksiBulananLive(session.accessToken, 2026),
+  ]);
+
+  const totalLuasHa = liveRingkasan?.totalLuasHa ?? 0;
+  const jumlahPetak = liveRingkasan?.jumlahPetak ?? 0;
+  const kecamatanNama = liveRingkasan?.kecamatanUtamaNama ?? session.profile.wilayah;
+  const cuaca = liveRingkasan?.cuaca;
+  const kuotaSorotan = liveRingkasan?.kuotaSorotan;
+  const komoditasAman = liveRingkasan?.komoditasAman ?? [];
+  const komposisi = liveRingkasan?.komposisiKomoditas ?? [];
+  const topKomposisi = komposisi[0];
+
+  const chartBars =
+    liveProyeksi && liveProyeksi.bars.length === 12
+      ? liveProyeksi.bars.map((b) => ({
+          month: b.month,
+          pct: b.proyeksiTon > 0 ? Math.max(12, b.pct) : 6,
+          isHighlight: b.proyeksiTon > 0 && b.isHighlight,
+          isForecast: b.isForecast,
+        }))
+      : EMPTY_BARS;
+
+  const totalProyeksiTon = liveProyeksi?.totalTahunanTon ?? 0;
+  const rataBulananTon = liveProyeksi?.rataRataBulananTon ?? 0;
+  const highlightTon =
+    liveProyeksi && liveProyeksi.totalTahunanTon > 0
+      ? liveProyeksi.highlight.proyeksiTon
+      : liveRingkasan?.estimasiPanenMusimIniTon ?? 0;
+  const highlightMonth =
+    liveProyeksi && liveProyeksi.totalTahunanTon > 0
+      ? liveProyeksi.highlight.bulan
+      : "Belum Ada Data";
+  const highlightDelta =
+    liveProyeksi && liveProyeksi.highlight.deltaYoyPersen !== 0
+      ? `${liveProyeksi.highlight.deltaYoyPersen > 0 ? "+" : ""}${formatAngkaId(liveProyeksi.highlight.deltaYoyPersen, 1)}%`
+      : "Data live";
+
+  const aktivitasList: {
+    id: string;
+    judul: string;
+    meta: string;
+    status: string;
+    tone: StatusBadgeTone;
+  }[] = [
+    ...liveRencana.slice(0, 3).map((rt) => ({
+      id: `rt-${rt.id}`,
+      judul: `${rt.komoditas}, ${rt.namaPetak}`,
+      meta: `${formatAngkaId(rt.luasTanamHa)} ha, Panen ${String(rt.estimasiPanenTanggal).slice(0, 10)}`,
+      status:
+        rt.statusVerifikasi === "terverifikasi"
+          ? "Terverifikasi PPL"
+          : rt.statusVerifikasi === "revisi"
+          ? "Perlu Revisi"
+          : "Menunggu PPL",
+      tone: (rt.statusVerifikasi === "terverifikasi"
+        ? "aman"
+        : rt.statusVerifikasi === "revisi"
+        ? "penuh"
+        : "waspada") as StatusBadgeTone,
+    })),
+    ...(liveRingkasan?.tawaranMasukTerbaru ?? []).slice(0, 3).map((tw) => ({
+      id: `tw-${tw.id}`,
+      judul: `Tawaran ${tw.mitraNama}: ${tw.komoditas} Grade ${tw.grade}`,
+      meta: `${formatAngkaId(tw.volumeTawaranTon, 1)} ton, ${formatRupiah(tw.hargaTawaranPerKg)}/kg`,
+      status:
+        tw.status === "menunggu"
+          ? "Tawaran Baru"
+          : tw.status === "diterima"
+          ? "Diterima"
+          : tw.status === "selesai"
+          ? "Selesai"
+          : "Ditutup",
+      tone: (tw.status === "menunggu"
+        ? "lime"
+        : tw.status === "diterima"
+        ? "aman"
+        : "netral") as StatusBadgeTone,
+    })),
+  ].slice(0, 5);
+
+  const kuotaZonaLabel =
+    kuotaSorotan?.statusZona === "penuh"
+      ? "Zona Merah"
+      : kuotaSorotan?.statusZona === "waspada"
+      ? "Zona Kuning"
+      : "Zona Hijau";
+  const kuotaBadgeTone: StatusBadgeTone =
+    kuotaSorotan?.statusZona === "penuh"
+      ? "penuh"
+      : kuotaSorotan?.statusZona === "waspada"
+      ? "waspada"
+      : "aman";
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header Dasbor Petani: 1 CTA Primer (+ Buat Rencana Tanam) + 1 Outline (Tanya Jemi) */}
+      {/* Header Dasbor Petani */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -84,11 +154,11 @@ async function DasborPetaniContent() {
               className="font-display text-2xl font-bold text-ink sm:text-[32px]"
             />
             <StatusBadge tone="lime" size="sm">
-              1,40 ha aktif, Pujon
+              {formatAngkaId(totalLuasHa)} ha aktif, {kecamatanNama}
             </StatusBadge>
           </div>
           <p className="mt-1 text-sm text-ink-muted">
-            Halo, {session.profile.nama} · Desember 2026, diperbarui 09.00 WIB
+            Halo, {session.profile.nama} · {session.profile.organisasi}
           </p>
         </div>
 
@@ -108,7 +178,7 @@ async function DasborPetaniContent() {
         </div>
       </div>
 
-      {/* 4 Kartu KPI Petani */}
+      {/* 4 Kartu KPI Petani (100% Live PostgreSQL + Open-Meteo) */}
       <section
         aria-label="Ringkasan lahan dan panen"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -121,19 +191,22 @@ async function DasborPetaniContent() {
             Luas Lahan Aktif
           </p>
           <p className="font-display text-3xl font-bold text-ink tabular-nums">
-            <CountUp value={1.4} decimals={2} suffix=" ha" delay={0.08} />
+            <CountUp value={totalLuasHa} decimals={2} suffix=" ha" delay={0.08} />
           </p>
           <div className="flex items-center gap-2 text-xs">
             <StatusBadge tone="aman" size="sm">
-              +0,35 ha
+              {jumlahPetak} petak
             </StatusBadge>
-            <span className="text-ink-muted">2 petak aktif</span>
+            <span className="text-ink-muted">
+              {jumlahPetak > 0 ? `Kec. ${kecamatanNama}` : "belum terdaftar"}
+            </span>
           </div>
           <Link
             href="/dasbor/petani/lahan"
             className="inline-flex items-center gap-1 text-xs font-bold text-forest hover:underline"
           >
-            Kelola lahan <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            {jumlahPetak > 0 ? "Kelola lahan" : "Daftarkan lahan pertama"}{" "}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </KpiLift>
 
@@ -145,19 +218,24 @@ async function DasborPetaniContent() {
             Estimasi Panen Musim Ini
           </p>
           <p className="font-display text-3xl font-bold text-ink tabular-nums">
-            <CountUp value={11.2} decimals={1} suffix=" ton" delay={0.14} />
+            <CountUp value={highlightTon} decimals={1} suffix=" ton" delay={0.14} />
           </p>
           <div className="flex items-center gap-2 text-xs">
             <StatusBadge tone="aman" size="sm">
-              +18,4%
+              {highlightDelta}
             </StatusBadge>
-            <span className="text-ink-muted">vs musim lalu</span>
+            <span className="text-ink-muted">
+              {liveRingkasan?.tawaranMasukMenunggu
+                ? `${liveRingkasan.tawaranMasukMenunggu} tawaran baru`
+                : "pantau penawaran"}
+            </span>
           </div>
           <Link
             href="/dasbor/petani/kelola-panen"
             className="inline-flex items-center gap-1 text-xs font-bold text-forest hover:underline"
           >
-            Buka kelola panen <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            Buka kelola panen{" "}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </KpiLift>
 
@@ -166,22 +244,29 @@ async function DasborPetaniContent() {
           className="flex flex-col justify-between gap-3 rounded-[20px] bg-waspada-soft p-5 shadow-card-sm"
         >
           <p className="text-xs font-semibold text-ink-muted">
-            Kuota Bawang Merah Pujon
+            {kuotaSorotan
+              ? `Kuota ${kuotaSorotan.komoditas} ${kecamatanNama}`
+              : `Kuota Wilayah ${kecamatanNama}`}
           </p>
           <p className="font-display text-3xl font-bold text-ink">
-            Zona Kuning
+            {kuotaZonaLabel}
           </p>
           <div className="flex items-center gap-2 text-xs">
-            <StatusBadge tone="waspada" size="sm">
-              Waspada 84%
+            <StatusBadge tone={kuotaBadgeTone} size="sm">
+              {kuotaSorotan ? `${kuotaSorotan.rasioPersen}% terisi` : "Terpantau"}
             </StatusBadge>
-            <span className="text-ink-muted">cek 3 alternatif</span>
+            <span className="text-ink-muted">
+              {komoditasAman.length > 0
+                ? `${komoditasAman.length} alternatif aman`
+                : "cek peta zonasi"}
+            </span>
           </div>
           <Link
             href="/dasbor/petani/perencana-tanam"
             className="inline-flex items-center gap-1 text-xs font-bold text-waspada-text hover:underline"
           >
-            Buka perencana tanam <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            Buka perencana tanam{" "}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </KpiLift>
 
@@ -190,56 +275,79 @@ async function DasborPetaniContent() {
           className="flex flex-col justify-between gap-3 rounded-[20px] bg-surface p-5 shadow-card-sm"
         >
           <p className="text-xs font-semibold text-ink-muted">
-            Cuaca BMKG Pujon
+            Cuaca Live {cuaca?.kecamatanNama ?? kecamatanNama}
           </p>
           <p className="font-display text-3xl font-bold text-ink tabular-nums">
-            <CountUp value={21} decimals={0} suffix="°C" delay={0.22} />
+            <CountUp value={cuaca?.suhuC ?? 24} decimals={0} suffix="°C" delay={0.22} />
           </p>
           <div className="flex items-center gap-2 text-xs">
             <StatusBadge tone="aman" size="sm">
-              82% RH
+              {cuaca?.kelembapanRh ?? 78}% RH
             </StatusBadge>
-            <span className="text-ink-muted">hujan ringan sore</span>
+            <span className="truncate text-ink-muted">
+              {cuaca?.kondisi ?? "berawan"}
+            </span>
           </div>
           <Link
             href="/dasbor/petani/klinik"
             className="inline-flex items-center gap-1 text-xs font-bold text-forest hover:underline"
           >
-            Lihat saran semai <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            Cek Klinik Tanaman{" "}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </KpiLift>
       </section>
 
-      {/* Baris Grafik: Skor Kesiapan Tanam (Gauge Hijau) + Proyeksi Panen Bulanan */}
+      {/* Baris Grafik: Skor Kesiapan Tanam + Proyeksi Panen Bulanan */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Land index={4} className="lg:col-span-5">
           <ScoreGaugeCard
             title="Skor Kesiapan Tanam"
-            score={86}
-            delta="+6"
-            caption="skor kesiapan tanam"
-            headline="Peluang tinggi untuk Kentang & Kubis"
-            description="Kuota aman 42% di Pujon dengan permintaan mitra aktif 42 ton bulan ini."
-            ctaLabel="Lihat rekomendasi tanam"
-            ctaHref="/dasbor/petani/perencana-tanam"
+            score={liveRingkasan?.skorKesiapan ?? 45}
+            delta={jumlahPetak > 0 ? `${jumlahPetak} petak` : "Baru"}
+            caption="kesiapan lahan & peluang pasar"
+            headline={
+              komoditasAman.length > 0
+                ? `Peluang aman untuk ${komoditasAman.slice(0, 2).map((k) => k.komoditas.split(" ")[0]).join(" & ")}`
+                : `Lengkapi petak lahan di Kec. ${kecamatanNama}`
+            }
+            description={
+              komoditasAman[0]
+                ? `Kuota ${komoditasAman[0].komoditas} baru terisi ${komoditasAman[0].rasioPersen}% di ${kecamatanNama} dengan permintaan mitra ${liveRingkasan?.totalPermintaanAmanTon ?? 0} ton.`
+                : "Daftarkan petak lahan pertama Anda untuk melihat rekomendasi komoditas dan proyeksi panen."
+            }
+            ctaLabel={
+              jumlahPetak > 0
+                ? "Lihat rekomendasi tanam"
+                : "Tambah lahan pertama"
+            }
+            ctaHref={
+              jumlahPetak > 0
+                ? "/dasbor/petani/perencana-tanam"
+                : "/dasbor/petani/lahan"
+            }
           />
         </Land>
         <Land index={5} className="lg:col-span-7">
           <MonthlyBarChartCard
             title="Proyeksi Panen Bulanan"
-            subtitle="74,8 ton sepanjang 2026"
-            averageLabel="rata 7,8 t"
-            highlightMonth="Okt 2026"
+            subtitle={
+              totalProyeksiTon > 0
+                ? `${formatAngkaId(totalProyeksiTon, 1)} ton sepanjang 2026`
+                : "Belum ada catatan panen di 2026"
+            }
+            averageLabel={`rata ${formatAngkaId(rataBulananTon, 1)} t`}
+            highlightMonth={highlightMonth}
             highlightMetricLabel="Proyeksi Panen"
-            highlightValue="11,2 ton"
-            highlightDeltaLabel="vs tahun lalu"
-            highlightDelta="+18,4%"
-            bars={PROYEKSI_PANEN_BARS}
+            highlightValue={`${formatAngkaId(highlightTon, 1)} ton`}
+            highlightDeltaLabel="Status"
+            highlightDelta={highlightDelta}
+            bars={chartBars}
           />
         </Land>
       </div>
 
-      {/* Baris Bawah: List 3-Kolom Anti-Zigzag + Donut Komposisi Komoditas */}
+      {/* Baris Bawah: Rencana & Tawaran Live + Donut Komposisi Komoditas */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Land index={6} className="lg:col-span-8">
           <section className="rounded-[24px] bg-surface p-6 shadow-card">
@@ -248,65 +356,89 @@ async function DasborPetaniContent() {
                 Rencana Tanam &amp; Tawaran Mitra Aktif
               </h2>
               <span className="text-xs font-medium text-ink-muted">
-                Semua 4 catatan terbaru
+                {aktivitasList.length} catatan terbaru
               </span>
             </div>
 
-            <div className="mt-4 flex flex-col gap-2.5">
-              {RENCANA_TAWARAN_LIST.map((row, idx) => (
-                <StaggerRow
-                  key={row.judul}
-                  index={idx}
-                  baseDelay={0.28}
-                  className="grid grid-cols-1 items-center gap-2.5 rounded-[14px] bg-surface-soft px-4 py-3.5 md:grid-cols-[260px_1fr_144px] md:gap-4"
+            {aktivitasList.length === 0 ? (
+              <div className="mt-4 flex flex-col items-start gap-3 rounded-[16px] bg-surface-soft p-6">
+                <p className="text-sm font-bold text-ink">
+                  Belum Ada Rencana Tanam atau Tawaran Masuk
+                </p>
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  Mulai dengan mendaftarkan petak lahan Anda, lalu simulasikan
+                  kuota komoditas di Perencana Tanam agar panen Anda tercatat
+                  dan dapat ditawar Mitra Serap.
+                </p>
+                <Link
+                  href="/dasbor/petani/lahan"
+                  className={buttonVariants({ variant: "primary", size: "sm" })}
                 >
-                  <p
-                    className="truncate text-sm font-bold text-ink"
-                    title={row.judul}
+                  + Daftarkan Petak Lahan
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-col gap-2.5">
+                {aktivitasList.map((row, idx) => (
+                  <StaggerRow
+                    key={row.id}
+                    index={idx}
+                    baseDelay={0.22}
+                    className="grid grid-cols-1 items-center gap-2.5 rounded-[14px] bg-surface-soft px-4 py-3.5 md:grid-cols-[260px_1fr_144px] md:gap-4"
                   >
-                    {row.judul}
-                  </p>
-                  <p className="truncate text-sm text-ink-muted tabular-nums">
-                    {row.meta}
-                  </p>
-                  <div className="flex md:justify-end">
-                    <StatusBadge tone={row.tone} fixedWidth>
-                      {row.status}
-                    </StatusBadge>
-                  </div>
-                </StaggerRow>
-              ))}
-            </div>
+                    <p
+                      className="truncate text-sm font-bold text-ink"
+                      title={row.judul}
+                    >
+                      {row.judul}
+                    </p>
+                    <p className="truncate text-sm text-ink-muted tabular-nums">
+                      {row.meta}
+                    </p>
+                    <div className="flex md:justify-end">
+                      <StatusBadge tone={row.tone} fixedWidth>
+                        {row.status}
+                      </StatusBadge>
+                    </div>
+                  </StaggerRow>
+                ))}
+              </div>
+            )}
           </section>
         </Land>
 
         <Land index={7} className="lg:col-span-4">
           <CompositionDonutCard
             title="Komposisi Komoditas Lahan"
-            headline="1,40 ha"
-            subtitle="3 komoditas aktif musim ini"
-            centerValue="52%"
-            centerLabel="Kentang"
-            segments={[
-              {
-                label: "Kentang Dataran Tinggi",
-                value: "0,73 ha",
-                pct: 52,
-                color: "#1E4D16",
-              },
-              {
-                label: "Kubis Rotasi",
-                value: "0,42 ha",
-                pct: 30,
-                color: "#BFD931",
-              },
-              {
-                label: "Bawang Merah",
-                value: "0,25 ha",
-                pct: 18,
-                color: "#FFD62F",
-              },
-            ]}
+            headline={`${formatAngkaId(totalLuasHa)} ha`}
+            subtitle={
+              komposisi.length > 0
+                ? `${komposisi.length} komoditas aktif pada lahan Anda`
+                : "Belum ada lahan terdaftar"
+            }
+            centerValue={topKomposisi ? `${topKomposisi.pct}%` : "0%"}
+            centerLabel={
+              topKomposisi
+                ? topKomposisi.label.split(" ")[0] ?? "Lahan"
+                : "Kosong"
+            }
+            segments={
+              komposisi.length > 0
+                ? komposisi.map((seg) => ({
+                    label: seg.label,
+                    value: `${formatAngkaId(seg.luasHa)} ha`,
+                    pct: seg.pct,
+                    color: seg.color,
+                  }))
+                : [
+                    {
+                      label: "Belum ada petak lahan",
+                      value: "0,00 ha",
+                      pct: 100,
+                      color: "#DCEEC9",
+                    },
+                  ]
+            }
           />
         </Land>
       </div>

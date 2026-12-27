@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { KlinikJemiClient } from "@/components/dasbor/petani/KlinikJemiClient";
 import { DashboardSkeleton } from "@/components/ui";
 import { requireRole } from "@/lib/dal";
+import { fetchJemiRiwayatLive } from "@/lib/dasbor-api";
 
 export const metadata: Metadata = {
   title: "Klinik Tanaman & Chat Jemi",
@@ -19,10 +20,20 @@ async function KlinikGuard({
 }: {
   searchParams: KlinikPageProps["searchParams"];
 }) {
-  await requireRole(["petani"]);
-  const params = await searchParams;
+  const session = await requireRole(["petani"]);
+  const [params, history] = await Promise.all([
+    searchParams,
+    fetchJemiRiwayatLive(session.accessToken),
+  ]);
   const initialTab = params.tab === "jemi" ? "jemi" : "klinik";
-  return <KlinikJemiClient initialTab={initialTab} />;
+
+  return (
+    <KlinikJemiClient
+      initialTab={initialTab}
+      initialMessages={history}
+      wilayahLabel={session.profile.wilayah}
+    />
+  );
 }
 
 export default function KlinikPetaniPage({ searchParams }: KlinikPageProps) {

@@ -23,7 +23,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { EXPO, SlidingPill } from "@/components/motion/TanaruvaMotion";
 import { ConfirmationModal } from "@/components/ui";
 import { logoutAccountAction } from "@/lib/auth-actions";
-import type { DemoProfile } from "@/lib/mock-data";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/lib/actions/notification-actions";
+import type { UserProfile } from "@/lib/domain";
 import {
   ROLE_NAV_CONFIG,
   type NavIconKey,
@@ -33,7 +37,8 @@ import { NotificationPopover } from "./NotificationPopover";
 import { ProfilePopover } from "./ProfilePopover";
 
 interface DasborShellProps {
-  profile: DemoProfile;
+  profile: UserProfile;
+  initialNotifications?: NotificationItem[];
   children: React.ReactNode;
 }
 
@@ -74,7 +79,11 @@ function NavIcon({
   }
 }
 
-export function DasborShell({ profile, children }: DasborShellProps) {
+export function DasborShell({
+  profile,
+  initialNotifications = [],
+  children,
+}: DasborShellProps) {
   const pathname = usePathname();
   const config = ROLE_NAV_CONFIG[profile.role];
 
@@ -84,17 +93,38 @@ export function DasborShell({ profile, children }: DasborShellProps) {
   const [logoutModalOpen, setLogoutModalOpen] = React.useState(false);
   const [isLoggingOut, startLogout] = React.useTransition();
 
-  const [notificationsByRole, setNotificationsByRole] = React.useState<
-    Record<string, NotificationItem[]>
-  >(() => ({
-    petani: ROLE_NAV_CONFIG.petani.defaultNotifications,
-    mitra_serap: ROLE_NAV_CONFIG.mitra_serap.defaultNotifications,
-    pemantau: ROLE_NAV_CONFIG.pemantau.defaultNotifications,
-  }));
+  const [markedReadIds, setMarkedReadIds] = React.useState<string[]>([]);
 
-  const notifications =
-    notificationsByRole[profile.role] ?? config.defaultNotifications;
+  const notifications = React.useMemo(() => {
+    if (markedReadIds.length === 0) return initialNotifications;
+    const readSet = new Set(markedReadIds);
+    return initialNotifications.map((item) =>
+      readSet.has(item.id) ? { ...item, unread: false } : item
+    );
+  }, [initialNotifications, markedReadIds]);
+
   const unreadCount = notifications.filter((item) => item.unread).length;
+
+  const getDynamicBadgeCount = (navId: string): number | undefined => {
+    const stats = profile.stats;
+    if (!stats) return undefined;
+    if (profile.role === "petani" && navId === "panen") {
+      return stats.tawaranMasukMenunggu > 0
+        ? stats.tawaranMasukMenunggu
+        : undefined;
+    }
+    if (profile.role === "mitra_serap" && navId === "kesepakatan") {
+      return stats.kesepakatanAktifDiterima > 0
+        ? stats.kesepakatanAktifDiterima
+        : undefined;
+    }
+    if (profile.role === "pemantau" && navId === "verifikasi") {
+      return stats.antreanVerifikasiCount > 0
+        ? stats.antreanVerifikasiCount
+        : undefined;
+    }
+    return undefined;
+  };
 
   React.useEffect(() => {
     if (openPopover === "none") return;
@@ -113,21 +143,15 @@ export function DasborShell({ profile, children }: DasborShellProps) {
   };
 
   const handleMarkAllRead = () => {
-    setNotificationsByRole((prev) => ({
-      ...prev,
-      [profile.role]: (prev[profile.role] ?? config.defaultNotifications).map(
-        (n) => ({ ...n, unread: false })
-      ),
-    }));
+    setMarkedReadIds((prev) => [
+      ...new Set([...prev, ...initialNotifications.map((n) => n.id)]),
+    ]);
+    void markAllNotificationsReadAction();
   };
 
   const handleMarkItemRead = (id: string) => {
-    setNotificationsByRole((prev) => ({
-      ...prev,
-      [profile.role]: (prev[profile.role] ?? config.defaultNotifications).map(
-        (n) => (n.id === id ? { ...n, unread: false } : n)
-      ),
-    }));
+    setMarkedReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    void markNotificationReadAction(id);
   };
 
   const handleConfirmLogout = () => {
@@ -217,6 +241,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
           >
             {config.topbarItems.map((item) => {
               const active = isNavActive(item.href);
+              const liveBadgeCount = getDynamicBadgeCount(item.id);
               return (
                 <Link
                   key={item.id}
@@ -231,7 +256,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
                 >
                   {active ? <SlidingPill layoutId="dasbor-topbar-pill" /> : null}
                   <span className="relative z-10">{item.label}</span>
-                  {item.badgeCount ? (
+                  {liveBadgeCount ? (
                     <span
                       className={[
                         "relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
@@ -242,7 +267,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
                           : "bg-aman-bg text-forest",
                       ].join(" ")}
                     >
-                      {item.badgeCount}
+                      {liveBadgeCount}
                     </span>
                   ) : null}
                 </Link>
@@ -301,6 +326,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
           <div className="sticky top-24 flex w-14 flex-col items-center gap-2 rounded-full bg-ink px-2 py-3 shadow-modal">
             {config.sidebarItems.map((item) => {
               const active = isNavActive(item.href);
+              const liveBadgeCount = getDynamicBadgeCount(item.id);
               return (
                 <div key={item.id} className="group relative flex items-center">
                   <Link
@@ -315,7 +341,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
                     ].join(" ")}
                   >
                     <NavIcon icon={item.icon} className="h-5 w-5" />
-                    {item.badgeCount ? (
+                    {liveBadgeCount ? (
                       <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-waspada-accent" />
                     ) : null}
                   </Link>
@@ -423,6 +449,7 @@ export function DasborShell({ profile, children }: DasborShellProps) {
           <ProfilePopover
             key="profile-popover"
             profile={profile}
+            unreadNotificationsCount={unreadCount}
             onClose={() => setOpenPopover("none")}
             onOpenNotifications={() => setOpenPopover("notif")}
             onRequestLogout={() => setLogoutModalOpen(true)}

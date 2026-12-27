@@ -15,14 +15,16 @@ import {
   TanaruvaSelect,
   Toast,
   buttonVariants,
+  type ToastVariant,
 } from "@/components/ui";
 import {
   batalkanKesepakatanMitraAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
-import { formatAngkaId, formatRupiah } from "@/lib/mock-data";
+  selesaikanKesepakatanMitraAction,
+} from "@/lib/actions/mitra-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
+import { formatAngkaId, formatRupiah } from "@/lib/domain";
 
-interface KesepakatanItem {
+export interface KesepakatanItem {
   id: string;
   komoditas: string;
   petani: string;
@@ -33,58 +35,40 @@ interface KesepakatanItem {
   status: "Diterima" | "Menunggu Respon" | "Selesai" | "Dibatalkan";
 }
 
-const INITIAL_DEALS: KesepakatanItem[] = [
-  {
-    id: "ksp-01",
-    komoditas: "Kentang Granola Grade A",
-    petani: "Pak Slamet Widodo",
-    kecamatan: "Pujon",
-    volumeTon: 2.5,
-    hargaPerKg: 16500,
-    jadwalSerahTerima: "2 Jan 2027",
-    status: "Diterima",
-  },
-  {
-    id: "ksp-02",
-    komoditas: "Kubis Dataran Tinggi Grade A",
-    petani: "Gapoktan Tani Maju",
-    kecamatan: "Pujon",
-    volumeTon: 14.0,
-    hargaPerKg: 13094,
-    jadwalSerahTerima: "18 Feb 2027",
-    status: "Menunggu Respon",
-  },
-  {
-    id: "ksp-03",
-    komoditas: "Bawang Merah Bauji",
-    petani: "Kelompok Tani Dau",
-    kecamatan: "Dau",
-    volumeTon: 1.8,
-    hargaPerKg: 26400,
-    jadwalSerahTerima: "19 Des 2026",
-    status: "Selesai",
-  },
-];
-
 const INITIAL_FORM_STATE: DasborActionState = { status: "idle" };
 
-export function KesepakatanMitraClient() {
-  const [deals, setDeals] = React.useState<KesepakatanItem[]>(INITIAL_DEALS);
-  const [emptyPreview, setEmptyPreview] = React.useState(false);
-  const [cancelTarget, setCancelTarget] = React.useState<KesepakatanItem | null>(
-    null
-  );
+export function KesepakatanMitraClient({
+  initialDeals = [],
+}: {
+  initialDeals?: KesepakatanItem[];
+}) {
+  const [deals, setDeals] = React.useState<KesepakatanItem[]>(initialDeals);
+  const [cancelTarget, setCancelTarget] =
+    React.useState<KesepakatanItem | null>(null);
+  const [completingId, setCompletingId] = React.useState<string | null>(null);
+  const [isCompleting, startComplete] = React.useTransition();
+
   const [state, formAction, isPending] = React.useActionState(
     batalkanKesepakatanMitraAction,
     INITIAL_FORM_STATE
   );
   const [lastState, setLastState] =
     React.useState<DasborActionState>(INITIAL_FORM_STATE);
-  const [toastOpen, setToastOpen] = React.useState(false);
+  const [toast, setToast] = React.useState<{
+    open: boolean;
+    variant: ToastVariant;
+    title: string;
+    description: string;
+  }>({ open: false, variant: "success", title: "", description: "" });
 
   if (state !== lastState && state.status !== "idle") {
     setLastState(state);
-    setToastOpen(true);
+    setToast({
+      open: true,
+      variant: state.status === "error" ? "error" : "success",
+      title: state.title ?? "",
+      description: state.message ?? "",
+    });
     if (state.status === "success" && cancelTarget) {
       setDeals((prev) =>
         prev.map((d) =>
@@ -95,67 +79,93 @@ export function KesepakatanMitraClient() {
     }
   }
 
-  const visibleDeals = emptyPreview ? [] : deals;
+  const handleCompleteDeal = (deal: KesepakatanItem) => {
+    setCompletingId(deal.id);
+    startComplete(async () => {
+      const res = await selesaikanKesepakatanMitraAction(deal.id);
+      if (res.status === "success") {
+        setDeals((prev) =>
+          prev.map((d) =>
+            d.id === deal.id ? { ...d, status: "Selesai" } : d
+          )
+        );
+      }
+      setToast({
+        open: true,
+        variant: res.status === "error" ? "error" : "success",
+        title: res.title ?? "",
+        description: res.message ?? "",
+      });
+      setCompletingId(null);
+    });
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <RiseTitle
-            text="Pelacakan Kesepakatan & Pembatalan Beralasan"
+            text="Pelacakan Kesepakatan & Serah Terima"
             as="h1"
             className="font-display text-2xl font-bold text-ink sm:text-[30px]"
           />
           <p className="mt-1 text-sm text-ink-muted">
-            Pantau status serah terima dengan petani. Setiap pembatalan wajib
-            mencantumkan alasan terstruktur.
+            Pantau status serah terima dengan petani. Tandai selesai saat barang
+            diterima, atau batalkan dengan alasan terstruktur.
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setEmptyPreview((prev) => !prev)}
+        <Link
+          href="/dasbor/mitra"
+          className={buttonVariants({ variant: "secondary", size: "md" })}
         >
-          {emptyPreview ? "Tampilkan Kesepakatan" : "Pratinjau Empty State"}
-        </Button>
+          Cari Lot Panen Siap Serap
+        </Link>
       </div>
 
-      {visibleDeals.length === 0 ? (
+      {deals.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-[24px] bg-surface p-8 shadow-card">
           <IconKebutuhanPratanam size={48} />
           <StatusBadge tone="aman" size="sm">
-            EMPTY STATE · MITRA SERAP
+            BELUM ADA KESEPAKATAN
           </StatusBadge>
           <h2 className="font-display text-xl font-bold text-ink">
             Belum Ada Kesepakatan Aktif
           </h2>
           <p className="max-w-md text-sm leading-relaxed text-ink-muted">
-            Pasang kebutuhan pratanam agar petani di Kabupaten Malang dapat
-            menyesuaikan jadwal tanam dengan target serapan usaha Anda.
+            Ajukan tawaran langsung pada lot panen petani di Dasbor Mitra, atau
+            pasang Kebutuhan Pratanam agar petani menyesuaikan jadwal tanamnya.
           </p>
-          <Link
-            href="/dasbor/mitra/kebutuhan"
-            className={buttonVariants({ variant: "primary", size: "md" })}
-          >
-            Pasang Kebutuhan Pratanam
-          </Link>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href="/dasbor/mitra"
+              className={buttonVariants({ variant: "primary", size: "md" })}
+            >
+              Lihat Penawaran Panen
+            </Link>
+            <Link
+              href="/dasbor/mitra/kebutuhan"
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              Pasang Kebutuhan Pratanam
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="overflow-hidden rounded-[24px] bg-surface shadow-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-left">
+            <table className="w-full min-w-[820px] border-collapse text-left">
               <thead>
                 <tr className="bg-forest text-xs font-bold tracking-wider text-ink-on-dark uppercase">
                   <th className="w-[240px] px-6 py-4">Komoditas &amp; Petani</th>
                   <th className="w-[150px] px-4 py-4">Volume &amp; Harga</th>
-                  <th className="w-[160px] px-4 py-4">Jadwal Serah Terima</th>
-                  <th className="w-[160px] px-4 py-4">Status</th>
-                  <th className="w-[170px] px-6 py-4 text-right">Aksi</th>
+                  <th className="w-[150px] px-4 py-4">Jadwal Panen</th>
+                  <th className="w-[150px] px-4 py-4">Status</th>
+                  <th className="w-[240px] px-6 py-4 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleDeals.map((deal, idx) => (
+                {deals.map((deal, idx) => (
                   <StaggerRow
                     as="tr"
                     key={deal.id}
@@ -197,14 +207,32 @@ export function KesepakatanMitraClient() {
                       </StatusBadge>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {deal.status === "Diterima" ||
-                      deal.status === "Menunggu Respon" ? (
+                      {deal.status === "Diterima" ? (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            isLoading={isCompleting && completingId === deal.id}
+                            loadingLabel="Menyimpan..."
+                            onClick={() => handleCompleteDeal(deal)}
+                          >
+                            Tandai Selesai
+                          </Button>
+                          <Button
+                            variant="destructive-outline"
+                            size="sm"
+                            onClick={() => setCancelTarget(deal)}
+                          >
+                            Batalkan
+                          </Button>
+                        </div>
+                      ) : deal.status === "Menunggu Respon" ? (
                         <Button
                           variant="destructive-outline"
                           size="sm"
                           onClick={() => setCancelTarget(deal)}
                         >
-                          Batalkan Beralasan
+                          Batalkan Tawaran
                         </Button>
                       ) : (
                         <span className="text-xs text-ink-muted">Arsip</span>
@@ -246,11 +274,16 @@ export function KesepakatanMitraClient() {
                 Batalkan Kesepakatan {cancelTarget.komoditas}?
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                Petani: {cancelTarget.petani} ({formatAngkaId(cancelTarget.volumeTon, 1)}{" "}
-                ton). Pilih alasan terstruktur agar stok petani tidak terkunci.
+                Petani: {cancelTarget.petani} (
+                {formatAngkaId(cancelTarget.volumeTon, 1)} ton). Pilih alasan
+                terstruktur agar stok petani otomatis dipulihkan.
               </p>
 
-              <form action={formAction} noValidate className="mt-5 flex flex-col gap-4">
+              <form
+                action={formAction}
+                noValidate
+                className="mt-5 flex flex-col gap-4"
+              >
                 <input
                   type="hidden"
                   name="kesepakatanId"
@@ -258,7 +291,10 @@ export function KesepakatanMitraClient() {
                 />
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="batal-alasan" className="text-xs font-bold text-ink">
+                  <label
+                    htmlFor="batal-alasan"
+                    className="text-xs font-bold text-ink"
+                  >
                     Kategori Alasan Pembatalan
                   </label>
                   <TanaruvaSelect
@@ -289,7 +325,10 @@ export function KesepakatanMitraClient() {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="batal-ket" className="text-xs font-bold text-ink">
+                  <label
+                    htmlFor="batal-ket"
+                    className="text-xs font-bold text-ink"
+                  >
                     Penjelasan Singkat (minimal 10 karakter)
                   </label>
                   <textarea
@@ -330,11 +369,11 @@ export function KesepakatanMitraClient() {
       </AnimatePresence>
 
       <Toast
-        open={toastOpen}
-        variant={state.status === "error" ? "error" : "success"}
-        title={state.title ?? ""}
-        description={state.message ?? ""}
-        onClose={() => setToastOpen(false)}
+        open={toast.open}
+        variant={toast.variant}
+        title={toast.title}
+        description={toast.description}
+        onClose={() => setToast((prev) => ({ ...prev, open: false }))}
       />
     </div>
   );

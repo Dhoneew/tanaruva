@@ -12,6 +12,8 @@ import {
   useTransform,
 } from "framer-motion";
 
+import { ScrollMaskFrame } from "@/components/motion/PublicMotion";
+
 const SMOOTH_EXPO = [0.16, 1, 0.3, 1] as const;
 const SECTION_HEADLINE =
   "Pantau kondisi pangan 33 kecamatan sebelum mulai tanam.";
@@ -255,11 +257,13 @@ function RingkasanRightContent({
   revealed,
   reduced,
   headingClassName,
+  compact = false,
 }: {
   data: RingkasanPanganData;
   revealed: boolean;
   reduced: boolean;
   headingClassName: string;
+  compact?: boolean;
 }) {
   const luasFormatted = data.totalLuasAktifHa.toLocaleString("id-ID");
   const itemInitial = reduced ? false : { opacity: 0, y: 12 };
@@ -268,12 +272,16 @@ function RingkasanRightContent({
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <div className={compact ? "flex flex-col gap-1.5" : "flex flex-col gap-3"}>
         <motion.p
           initial={itemInitial}
           animate={itemAnimate}
           transition={{ duration: 0.5, delay: 0, ease: SMOOTH_EXPO }}
-          className="text-xs font-bold tracking-wider text-forest uppercase"
+          className={
+            compact
+              ? "text-[10.5px] font-bold tracking-wider text-forest uppercase sm:text-xs"
+              : "text-xs font-bold tracking-wider text-forest uppercase"
+          }
         >
           RINGKASAN KONDISI PANGAN KABUPATEN MALANG
         </motion.p>
@@ -288,23 +296,41 @@ function RingkasanRightContent({
           initial={itemInitial}
           animate={itemAnimate}
           transition={{ duration: 0.54, delay: 0.08, ease: SMOOTH_EXPO }}
-          className="max-w-xl text-base leading-relaxed text-ink-muted"
+          className={
+            compact
+              ? "max-w-xl text-xs leading-relaxed text-ink-muted sm:text-sm"
+              : "max-w-xl text-base leading-relaxed text-ink-muted"
+          }
         >
           Lihat luas tanam aktif, wilayah surplus, dan daerah defisit secara
           langsung sebelum menentukan komoditas musim berikutnya.
         </motion.p>
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-3.5"}>
         {/* Baris 1: 3 Kartu Metrik Hijau Lembut */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div
+          className={
+            compact
+              ? "grid grid-cols-3 gap-2"
+              : "grid grid-cols-1 gap-3 sm:grid-cols-3"
+          }
+        >
           <motion.div
             initial={itemInitial}
             animate={itemAnimate}
             transition={{ duration: 0.54, delay: 0.14, ease: SMOOTH_EXPO }}
-            className="rounded-[16px] bg-sage/75 p-4 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm"
+            className={[
+              "bg-sage/75 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm",
+              compact ? "rounded-[14px] p-2.5 sm:p-3.5" : "rounded-[16px] p-4",
+            ].join(" ")}
           >
-            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            <p
+              className={[
+                "font-display font-bold text-ink tabular-nums",
+                compact ? "text-sm leading-tight sm:text-xl" : "text-2xl",
+              ].join(" ")}
+            >
               <ScrambleNumber
                 target={luasFormatted}
                 suffix=" ha"
@@ -313,7 +339,12 @@ function RingkasanRightContent({
                 delayMs={120}
               />
             </p>
-            <p className="mt-1 text-xs font-medium text-ink-muted">
+            <p
+              className={[
+                "font-medium text-ink-muted",
+                compact ? "mt-0.5 text-[10px] leading-tight sm:text-xs" : "mt-1 text-xs",
+              ].join(" ")}
+            >
               Total luas tanam aktif
             </p>
           </motion.div>
@@ -322,18 +353,31 @@ function RingkasanRightContent({
             initial={itemInitial}
             animate={itemAnimate}
             transition={{ duration: 0.54, delay: 0.2, ease: SMOOTH_EXPO }}
-            className="rounded-[16px] bg-sage/75 p-4 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm"
+            className={[
+              "bg-sage/75 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm",
+              compact ? "rounded-[14px] p-2.5 sm:p-3.5" : "rounded-[16px] p-4",
+            ].join(" ")}
           >
-            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            <p
+              className={[
+                "font-display font-bold text-ink tabular-nums",
+                compact ? "text-sm leading-tight sm:text-xl" : "text-2xl",
+              ].join(" ")}
+            >
               <ScrambleNumber
                 target={String(data.komoditasTerpantau)}
-                suffix=" komoditas"
+                suffix={compact ? " kom." : " komoditas"}
                 active={revealed}
                 reduced={reduced}
                 delayMs={180}
               />
             </p>
-            <p className="mt-1 text-xs font-medium text-ink-muted">
+            <p
+              className={[
+                "font-medium text-ink-muted",
+                compact ? "mt-0.5 text-[10px] leading-tight sm:text-xs" : "mt-1 text-xs",
+              ].join(" ")}
+            >
               Komoditas terpantau
             </p>
           </motion.div>
@@ -342,41 +386,71 @@ function RingkasanRightContent({
             initial={itemInitial}
             animate={itemAnimate}
             transition={{ duration: 0.54, delay: 0.26, ease: SMOOTH_EXPO }}
-            className="rounded-[16px] bg-lime-soft/75 p-4 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm"
+            className={[
+              "bg-lime-soft/75 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm",
+              compact ? "rounded-[14px] p-2.5 sm:p-3.5" : "rounded-[16px] p-4",
+            ].join(" ")}
           >
-            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            <p
+              className={[
+                "font-display font-bold text-ink tabular-nums",
+                compact ? "text-sm leading-tight sm:text-xl" : "text-2xl",
+              ].join(" ")}
+            >
               <ScrambleNumber
                 target={String(data.wilayahSurplus)}
-                suffix=" kecamatan"
+                suffix={compact ? " kec." : " kecamatan"}
                 active={revealed}
                 reduced={reduced}
                 delayMs={240}
               />
             </p>
-            <p className="mt-1 text-xs font-medium text-ink-muted">
+            <p
+              className={[
+                "font-medium text-ink-muted",
+                compact ? "mt-0.5 text-[10px] leading-tight sm:text-xs" : "mt-1 text-xs",
+              ].join(" ")}
+            >
               Wilayah surplus
             </p>
           </motion.div>
         </div>
 
         {/* Baris 2: Wilayah Defisit + Status Neraca */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div
+          className={
+            compact ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+          }
+        >
           <motion.div
             initial={itemInitial}
             animate={itemAnimate}
             transition={{ duration: 0.54, delay: 0.32, ease: SMOOTH_EXPO }}
-            className="rounded-[16px] bg-penuh-bg p-4 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm"
+            className={[
+              "bg-penuh-bg transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm",
+              compact ? "rounded-[14px] p-2.5 sm:p-3.5" : "rounded-[16px] p-4",
+            ].join(" ")}
           >
-            <p className="font-display text-2xl font-bold text-penuh-text tabular-nums">
+            <p
+              className={[
+                "font-display font-bold text-penuh-text tabular-nums",
+                compact ? "text-base leading-tight sm:text-xl" : "text-2xl",
+              ].join(" ")}
+            >
               <ScrambleNumber
                 target={String(data.wilayahDefisit)}
-                suffix=" kecamatan"
+                suffix={compact ? " kec." : " kecamatan"}
                 active={revealed}
                 reduced={reduced}
                 delayMs={300}
               />
             </p>
-            <p className="mt-1 text-xs font-medium text-penuh-text/85">
+            <p
+              className={[
+                "font-medium text-penuh-text/85",
+                compact ? "mt-0.5 text-[10px] sm:text-xs" : "mt-1 text-xs",
+              ].join(" ")}
+            >
               Wilayah defisit
             </p>
           </motion.div>
@@ -385,12 +459,25 @@ function RingkasanRightContent({
             initial={itemInitial}
             animate={itemAnimate}
             transition={{ duration: 0.54, delay: 0.38, ease: SMOOTH_EXPO }}
-            className="rounded-[16px] bg-surface p-4 shadow-card-sm transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm"
+            className={[
+              "bg-surface shadow-card-sm transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-card-sm",
+              compact ? "rounded-[14px] p-2.5 sm:p-3.5" : "rounded-[16px] p-4",
+            ].join(" ")}
           >
-            <p className="font-display text-2xl font-bold text-ink">
+            <p
+              className={[
+                "font-display font-bold text-ink",
+                compact ? "text-base leading-tight sm:text-xl" : "text-2xl",
+              ].join(" ")}
+            >
               {data.statusNeraca}
             </p>
-            <p className="mt-1 text-xs font-medium text-ink-muted">
+            <p
+              className={[
+                "font-medium text-ink-muted",
+                compact ? "mt-0.5 text-[10px] sm:text-xs" : "mt-1 text-xs",
+              ].join(" ")}
+            >
               Status neraca pangan wilayah
             </p>
           </motion.div>
@@ -401,12 +488,19 @@ function RingkasanRightContent({
           initial={itemInitial}
           animate={itemAnimate}
           transition={{ duration: 0.54, delay: 0.44, ease: SMOOTH_EXPO }}
-          className="flex flex-col gap-3 rounded-[16px] bg-surface p-5 shadow-card-sm"
+          className={[
+            "flex flex-col bg-surface shadow-card-sm",
+            compact ? "gap-2 rounded-[14px] p-3 sm:p-4" : "gap-3 rounded-[16px] p-5",
+          ].join(" ")}
         >
           {data.distribusiZona.map((zona, idx) => (
             <div
               key={zona.label}
-              className="grid grid-cols-[148px_1fr_44px] items-center gap-3 sm:grid-cols-[164px_1fr_48px]"
+              className={
+                compact
+                  ? "grid grid-cols-[142px_1fr_36px] items-center gap-2 sm:grid-cols-[156px_1fr_44px]"
+                  : "grid grid-cols-[148px_1fr_44px] items-center gap-3 sm:grid-cols-[164px_1fr_48px]"
+              }
             >
               <span className="truncate text-xs font-semibold text-ink sm:text-[13px]">
                 {zona.label}
@@ -583,8 +677,98 @@ function DesktopSplitReveal({ data }: { data: RingkasanPanganData }) {
 }
 
 /**
- * Mode Mobile/Tablet (< 1024px) & prefers-reduced-motion:
- * Layout vertikal normal tanpa sticky 210vh, dipicu otomatis oleh useInView (amount: "some").
+ * Mode Mobile/Tablet (< 1024px): Scroll-Driven Split Reveal vertikal yang seragam
+ * dengan koreografi desktop — foto petani mulai di tengah layar, lalu bergeser naik
+ * membuka panel teks Auto-Typewriter, ScrambleNumber, dan 3 progress bar otomatis.
+ */
+function MobileSplitReveal({ data }: { data: RingkasanPanganData }) {
+  const outerRef = React.useRef<HTMLDivElement | null>(null);
+  const [hasRevealed, setHasRevealed] = React.useState<boolean>(false);
+
+  const { scrollYProgress } = useScroll({
+    target: outerRef,
+    offset: ["start start", "end end"],
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 24,
+    mass: 0.4,
+  });
+
+  const photoY = useTransform(smoothProgress, [0, 0.12, 0.56], [120, 120, 0]);
+  const photoScale = useTransform(
+    smoothProgress,
+    [0, 0.12, 0.56],
+    [1.06, 1.06, 1]
+  );
+
+  const panelY = useTransform(smoothProgress, [0.12, 0.56], [-44, 0]);
+  const panelClipPath = useTransform(
+    smoothProgress,
+    [0.12, 0.56],
+    ["inset(100% -4% -4% -4%)", "inset(-4% -4% -4% -4%)"]
+  );
+  const panelOpacity = useTransform(smoothProgress, [0.12, 0.3], [0, 1]);
+
+  useMotionValueEvent(smoothProgress, "change", (latest) => {
+    if (latest >= 0.28) {
+      setHasRevealed(true);
+    }
+  });
+
+  return (
+    <div ref={outerRef} className="relative block h-[185vh] w-full lg:hidden">
+      <div className="sticky top-[76px] flex h-[calc(100svh-76px)] min-h-[590px] w-full items-center overflow-hidden px-4 py-3 sm:px-8">
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3.5">
+          {/* Foto Petani (z-20): mulai terpusat di tengah layar -> meluncur naik membuka panel metrik */}
+          <motion.div
+            style={{ y: photoY, scale: photoScale }}
+            className="relative z-20 h-[176px] w-full shrink-0 overflow-hidden rounded-[22px] bg-sage shadow-card will-change-transform sm:h-[230px] sm:rounded-[26px]"
+          >
+            <Image
+              src="/images/petani-malang-portrait.jpg"
+              alt="Petani Kabupaten Malang memeriksa tanaman kubis di lereng pegunungan"
+              fill
+              sizes="(max-width: 1024px) 100vw, 520px"
+              className="object-cover"
+            />
+            <div className="absolute bottom-3 left-3 z-10 rounded-[12px] bg-surface/95 px-3 py-2 shadow-card-sm sm:bottom-4 sm:left-4 sm:rounded-[14px] sm:px-3.5 sm:py-2.5">
+              <p className="text-xs font-bold text-ink sm:text-sm">
+                Kabupaten Malang
+              </p>
+              <p className="text-[11px] text-ink-muted sm:text-xs">
+                33 kecamatan terpantau harian
+              </p>
+            </div>
+          </motion.div>
+
+          {/* Panel Bawah (z-10): Keluar dari balik foto + Auto-Typewriter, Scramble & 3 Bar */}
+          <motion.div
+            style={{
+              y: panelY,
+              clipPath: panelClipPath,
+              opacity: panelOpacity,
+            }}
+            className="relative z-10 flex flex-col justify-between gap-3 will-change-transform"
+          >
+            <RingkasanRightContent
+              data={data}
+              revealed={hasRevealed}
+              reduced={false}
+              compact
+              headingClassName="font-display text-[21px] font-bold leading-[1.18] text-ink sm:text-3xl"
+            />
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Mode aksesibilitas khusus prefers-reduced-motion:
+ * Layout statis tanpa sticky scroll.
  */
 function CompactRingkasanSection({
   data,
@@ -598,15 +782,20 @@ function CompactRingkasanSection({
   const revealed = reduced || isInView;
 
   return (
-    <div
-      className={[
-        "mx-auto w-full max-w-[1360px] px-4 py-12 sm:px-8 sm:py-16",
-        reduced ? "block" : "block lg:hidden",
-      ].join(" ")}
-    >
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch lg:gap-10">
-        {/* Foto Potret Petani Kabupaten Malang */}
-        <div className="relative min-h-[380px] overflow-hidden rounded-[28px] bg-sage shadow-card lg:col-span-5 lg:min-h-[500px]">
+    <div className="mx-auto block w-full max-w-[1360px] px-4 py-12 sm:px-8 sm:py-16">
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:items-stretch lg:gap-10">
+        <ScrollMaskFrame
+          radiusPx={24}
+          className="relative min-h-[280px] overflow-hidden rounded-[24px] bg-sage shadow-card sm:min-h-[380px] sm:rounded-[28px] lg:col-span-5 lg:min-h-[500px]"
+          overlay={
+            <div className="absolute bottom-4 left-4 z-10 rounded-[14px] bg-surface/95 px-3.5 py-2.5 shadow-card-sm sm:bottom-5 sm:left-5 sm:rounded-[16px] sm:px-4 sm:py-3">
+              <p className="text-sm font-bold text-ink">Kabupaten Malang</p>
+              <p className="text-xs text-ink-muted">
+                33 kecamatan terpantau harian
+              </p>
+            </div>
+          }
+        >
           <Image
             src="/images/petani-malang-portrait.jpg"
             alt="Petani Kabupaten Malang memeriksa tanaman kubis di lereng pegunungan"
@@ -614,24 +803,17 @@ function CompactRingkasanSection({
             sizes="(max-width: 1024px) 100vw, 520px"
             className="object-cover"
           />
-          <div className="absolute bottom-5 left-5 z-10 rounded-[16px] bg-surface/95 px-4 py-3 shadow-card-sm">
-            <p className="text-sm font-bold text-ink">Kabupaten Malang</p>
-            <p className="text-xs text-ink-muted">
-              33 kecamatan terpantau harian
-            </p>
-          </div>
-        </div>
+        </ScrollMaskFrame>
 
-        {/* Kanan: Salinan & Ringkasan Agregat */}
         <div
           ref={triggerRef}
-          className="flex flex-col justify-between gap-6 lg:col-span-7"
+          className="flex flex-col justify-between gap-5 sm:gap-6 lg:col-span-7"
         >
           <RingkasanRightContent
             data={data}
             revealed={revealed}
             reduced={reduced}
-            headingClassName="font-display text-3xl font-bold leading-tight text-ink sm:text-[38px] sm:leading-[1.12]"
+            headingClassName="font-display text-2xl font-bold leading-tight text-ink sm:text-[38px] sm:leading-[1.12]"
           />
         </div>
       </div>
@@ -640,8 +822,8 @@ function CompactRingkasanSection({
 }
 
 /**
- * RingkasanPanganSplitScroll — Pembungkus Client untuk Section 2 Beranda Publik.
- * Mempertahankan overflow-x-clip agar sticky desktop berjalan mulus.
+ * RingkasanPanganSplitScroll — Split-Scroll Reveal aktif di Desktop, Tablet, dan Mobile
+ * (hanya beralih ke layout statis saat prefers-reduced-motion aktif).
  */
 export function RingkasanPanganSplitScroll({
   data,
@@ -652,8 +834,14 @@ export function RingkasanPanganSplitScroll({
 
   return (
     <section className="relative w-full overflow-x-clip">
-      {!prefersReduced ? <DesktopSplitReveal data={data} /> : null}
-      <CompactRingkasanSection data={data} reduced={prefersReduced} />
+      {!prefersReduced ? (
+        <>
+          <DesktopSplitReveal data={data} />
+          <MobileSplitReveal data={data} />
+        </>
+      ) : (
+        <CompactRingkasanSection data={data} reduced={prefersReduced} />
+      )}
     </section>
   );
 }

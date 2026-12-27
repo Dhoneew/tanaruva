@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { WordmarkReveal } from "@/components/motion/TegalMentariMotion";
+import { WordmarkReveal } from "@/components/motion/PublicMotion";
 
 export function PublicFooter() {
   return (
@@ -95,7 +95,7 @@ export function PublicFooter() {
           </div>
         </div>
 
-        {/* Wordmark Raksasa Khas Tanaruva (#BFD931) dengan pop-up huruf Tegal Mentari */}
+        {/* Wordmark Raksasa Khas Tanaruva (#BFD931) dengan pop-up huruf Tanaruva */}
         <div className="overflow-hidden border-t border-surface/15 pt-6">
           <WordmarkReveal
             text="tanaruva"

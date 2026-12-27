@@ -6,21 +6,14 @@ import Link from "next/link";
 import { ArrowLeft, Lock, Mail, User } from "lucide-react";
 import { Button } from "@/components/ui";
 import {
-  googleAuthAction,
   loginWithEmailAction,
   registerAccountAction,
   type AuthFormState,
 } from "@/lib/auth-actions";
-import { GoogleIcon } from "./GoogleIcon";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import styles from "./AuthSwitchShell.module.css";
 
 const INITIAL_STATE: AuthFormState = { status: "idle" };
-
-const DEMO_ACCOUNTS = [
-  { label: "Petani (Pujon)", email: "pak.slamet@pujon.id" },
-  { label: "Mitra Serap", email: "pengadaan@pangansejahtera.id" },
-  { label: "Pemantau DTPHP", email: "hendra@dtphp.malangkab.go.id" },
-] as const;
 
 export interface AuthSwitchShellProps {
   initialMode: "masuk" | "daftar";
@@ -35,13 +28,13 @@ export function AuthSwitchShell({
 }: AuthSwitchShellProps) {
   const [isSignUp, setIsSignUp] = React.useState(initialMode === "daftar");
 
-  // State form Masuk (Zod 4 + useActionState)
+  // State form Masuk (Zod 4 + useActionState) — kosong bersih tanpa prefill demo
   const [masukState, masukFormAction, isMasukPending] = React.useActionState(
     loginWithEmailAction,
     INITIAL_STATE
   );
-  const [masukEmail, setMasukEmail] = React.useState("pak.slamet@pujon.id");
-  const [masukPassword, setMasukPassword] = React.useState("tanaruva2026");
+  const [masukEmail, setMasukEmail] = React.useState("");
+  const [masukPassword, setMasukPassword] = React.useState("");
 
   // State form Daftar (Zod 4 + useActionState)
   const [daftarState, daftarFormAction, isDaftarPending] = React.useActionState(
@@ -102,41 +95,10 @@ export function AuthSwitchShell({
                   Gunakan akun terdaftar untuk membuka dasbor Anda.
                 </p>
 
-                {/* Isi Cepat 3 Akun Demo */}
-                <div className="mt-4 flex flex-col gap-2 rounded-[16px] bg-surface-soft p-3.5">
-                  <p className="text-[11px] font-bold tracking-wider text-forest uppercase">
-                    Isi Cepat Akun Demo
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {DEMO_ACCOUNTS.map((acc) => {
-                      const selected = masukEmail === acc.email;
-                      return (
-                        <button
-                          key={acc.email}
-                          type="button"
-                          tabIndex={isSignUp ? -1 : 0}
-                          onClick={() => {
-                            setMasukEmail(acc.email);
-                            setMasukPassword("tanaruva2026");
-                          }}
-                          className={[
-                            "inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold transition-colors sm:min-h-9 cursor-pointer",
-                            selected
-                              ? "bg-ink text-surface"
-                              : "bg-surface text-ink shadow-card-sm hover:bg-surface-sage",
-                          ].join(" ")}
-                        >
-                          {acc.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
                 {masukState.formError ? (
                   <div
                     role="alert"
-                    className="mt-3.5 rounded-[14px] bg-penuh-bg px-4 py-2.5 text-xs font-semibold text-penuh-text"
+                    className="mt-4 rounded-[14px] bg-penuh-bg px-4 py-2.5 text-xs font-semibold text-penuh-text"
                   >
                     {masukState.formError}
                   </div>
@@ -145,7 +107,7 @@ export function AuthSwitchShell({
                 <form
                   action={masukFormAction}
                   noValidate
-                  className="mt-4 flex flex-col gap-3.5"
+                  className="mt-5 flex flex-col gap-3.5"
                 >
                   {nextPath ? (
                     <input type="hidden" name="next" value={nextPath} />
@@ -172,7 +134,7 @@ export function AuthSwitchShell({
                         tabIndex={isSignUp ? -1 : 0}
                         value={masukEmail}
                         onChange={(e) => setMasukEmail(e.target.value)}
-                        placeholder="pak.slamet@pujon.id"
+                        placeholder="nama@domain.id"
                         aria-invalid={Boolean(masukState.fieldErrors?.email)}
                         className="min-h-12 w-full rounded-full bg-surface-soft pr-4 pl-11 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                       />
@@ -205,7 +167,7 @@ export function AuthSwitchShell({
                         tabIndex={isSignUp ? -1 : 0}
                         value={masukPassword}
                         onChange={(e) => setMasukPassword(e.target.value)}
-                        placeholder="Minimal 8 karakter"
+                        placeholder="Masukkan kata sandi Anda"
                         aria-invalid={Boolean(masukState.fieldErrors?.password)}
                         className="min-h-12 w-full rounded-full bg-surface-soft pr-4 pl-11 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                       />
@@ -239,22 +201,11 @@ export function AuthSwitchShell({
                   <span className="h-px flex-1 bg-divider" />
                 </div>
 
-                <form action={googleAuthAction}>
-                  <input type="hidden" name="mode" value="masuk" />
-                  {nextPath ? (
-                    <input type="hidden" name="next" value={nextPath} />
-                  ) : null}
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    tabIndex={isSignUp ? -1 : 0}
-                  >
-                    <GoogleIcon className="h-4 w-4" />
-                    Masuk dengan Google
-                  </Button>
-                </form>
+                <GoogleSignInButton
+                  mode="masuk"
+                  nextPath={nextPath}
+                  tabIndex={isSignUp ? -1 : 0}
+                />
               </div>
             </section>
 
@@ -311,7 +262,7 @@ export function AuthSwitchShell({
                         required
                         tabIndex={isSignUp ? 0 : -1}
                         defaultValue=""
-                        placeholder="Contoh: Slamet Widodo"
+                        placeholder="Nama lengkap atau nama usaha"
                         aria-invalid={Boolean(
                           daftarState.fieldErrors?.namaLengkap
                         )}
@@ -345,7 +296,7 @@ export function AuthSwitchShell({
                         required
                         tabIndex={isSignUp ? 0 : -1}
                         defaultValue=""
-                        placeholder="pak.slamet@pujon.id"
+                        placeholder="nama@domain.id"
                         aria-invalid={Boolean(daftarState.fieldErrors?.email)}
                         className="min-h-12 w-full rounded-full bg-surface-soft pr-4 pl-11 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                       />
@@ -429,22 +380,11 @@ export function AuthSwitchShell({
                   <span className="h-px flex-1 bg-divider" />
                 </div>
 
-                <form action={googleAuthAction}>
-                  <input type="hidden" name="mode" value="daftar" />
-                  {peranAwal ? (
-                    <input type="hidden" name="peranAwal" value={peranAwal} />
-                  ) : null}
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    tabIndex={isSignUp ? 0 : -1}
-                  >
-                    <GoogleIcon className="h-4 w-4" />
-                    Daftar dengan Google
-                  </Button>
-                </form>
+                <GoogleSignInButton
+                  mode="daftar"
+                  peranAwal={peranAwal}
+                  tabIndex={isSignUp ? 0 : -1}
+                />
               </div>
             </section>
           </div>
@@ -452,7 +392,6 @@ export function AuthSwitchShell({
 
         {/* Lapisan Panel Hijau Hutan Geser (Kiri saat Masuk, Kanan saat Daftar) */}
         <div className={styles.panelsLayer}>
-          {/* Panel Kiri (Aktif saat mode Masuk) */}
           <div className={[styles.panel, styles.leftPanel].join(" ")}>
             <div className={styles.panelContent}>
               <Link
@@ -503,7 +442,6 @@ export function AuthSwitchShell({
             </div>
           </div>
 
-          {/* Panel Kanan (Aktif saat mode Daftar) */}
           <div className={[styles.panel, styles.rightPanel].join(" ")}>
             <div className={styles.panelContent}>
               <Link

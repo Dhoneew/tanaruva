@@ -11,12 +11,14 @@ import {
 import { Button, StatusBadge, TanaruvaSelect, Toast } from "@/components/ui";
 import {
   simpanPanduanPustakaAction,
-  type DasborActionState,
-} from "@/lib/dasbor-actions";
+  terbitkanPanduanPustakaAction,
+} from "@/lib/actions/pemantau-actions";
+import type { DasborActionState } from "@/lib/actions/shared";
 import { PANDUAN_PUSTAKA_TANI } from "@/lib/public-data";
 
-interface PanduanRow {
+export interface PanduanRow {
   id: string;
+  slug?: string;
   judul: string;
   kategori: string;
   komoditas: string;
@@ -46,8 +48,15 @@ const INITIAL_ROWS: PanduanRow[] = [
 
 const INITIAL_STATE: DasborActionState = { status: "idle" };
 
-export function KelolaPustakaClient() {
-  const [rows, setRows] = React.useState<PanduanRow[]>(INITIAL_ROWS);
+export function KelolaPustakaClient({
+  initialRows,
+}: {
+  initialRows?: PanduanRow[];
+}) {
+  const [rows, setRows] = React.useState<PanduanRow[]>(
+    initialRows && initialRows.length > 0 ? initialRows : INITIAL_ROWS
+  );
+  const [, startPublish] = React.useTransition();
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<PanduanRow | null>(null);
   const [state, formAction, isPending] = React.useActionState(
@@ -74,11 +83,12 @@ export function KelolaPustakaClient() {
     if (state.status === "success" && state.data) {
       const nextRow: PanduanRow = {
         id: editing?.id ?? String(state.data.id),
+        slug: state.data.slug ? String(state.data.slug) : editing?.slug,
         judul: String(state.data.judul),
         kategori: String(state.data.kategori),
         komoditas: String(state.data.komoditas),
         ringkasan: String(state.data.ringkasan),
-        status: editing?.status ?? "Draf",
+        status: "Terbit",
       };
       setRows((prev) =>
         editing
@@ -91,14 +101,28 @@ export function KelolaPustakaClient() {
   }
 
   const handleToggleTerbit = (row: PanduanRow) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === row.id ? { ...r, status: "Terbit" } : r))
-    );
-    setToast({
-      open: true,
-      variant: "success",
-      title: "Panduan Resmi Diterbitkan",
-      description: `“${row.judul}” kini tampil langsung pada halaman publik Pustaka Tani.`,
+    startPublish(async () => {
+      if (row.slug) {
+        const res = await terbitkanPanduanPustakaAction(row.slug);
+        if (res.status === "error") {
+          setToast({
+            open: true,
+            variant: "error",
+            title: res.title ?? "Gagal Menerbitkan",
+            description: res.message ?? "",
+          });
+          return;
+        }
+      }
+      setRows((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, status: "Terbit" } : r))
+      );
+      setToast({
+        open: true,
+        variant: "success",
+        title: "Panduan Resmi Diterbitkan",
+        description: `“${row.judul}” kini tampil langsung pada halaman publik Pustaka Tani.`,
+      });
     });
   };
 
@@ -248,6 +272,9 @@ export function KelolaPustakaClient() {
                 noValidate
                 className="mt-5 flex flex-col gap-4"
               >
+                {editing?.slug ? (
+                  <input type="hidden" name="editingSlug" value={editing.slug} />
+                ) : null}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="pt-judul" className="text-xs font-bold text-ink">
                     Judul Panduan

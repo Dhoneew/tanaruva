@@ -6,27 +6,20 @@ import Link from "next/link";
 import { ArrowLeft, Lock, Mail } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui";
 import {
-  googleAuthAction,
   loginWithEmailAction,
   type AuthFormState,
 } from "@/lib/auth-actions";
-import { GoogleIcon } from "./GoogleIcon";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 
 const INITIAL_STATE: AuthFormState = { status: "idle" };
-
-const DEMO_ACCOUNTS = [
-  { label: "Petani (Pujon)", email: "pak.slamet@pujon.id" },
-  { label: "Mitra Serap", email: "pengadaan@pangansejahtera.id" },
-  { label: "Pemantau DTPHP", email: "hendra@dtphp.malangkab.go.id" },
-] as const;
 
 export function MasukForm({ nextPath }: { nextPath?: string }) {
   const [state, formAction, isPending] = React.useActionState(
     loginWithEmailAction,
     INITIAL_STATE
   );
-  const [email, setEmail] = React.useState("pak.slamet@pujon.id");
-  const [password, setPassword] = React.useState("tanaruva2026");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
@@ -100,36 +93,6 @@ export function MasukForm({ nextPath }: { nextPath?: string }) {
               Gunakan akun terdaftar untuk membuka dasbor Anda.
             </p>
 
-            {/* Isi Cepat Akun Demo */}
-            <div className="mt-5 flex flex-col gap-2 rounded-[16px] bg-surface-soft p-3.5">
-              <p className="text-[11px] font-bold tracking-wider text-forest uppercase">
-                Isi Cepat Akun Demo
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {DEMO_ACCOUNTS.map((acc) => {
-                  const selected = email === acc.email;
-                  return (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      onClick={() => {
-                        setEmail(acc.email);
-                        setPassword("tanaruva2026");
-                      }}
-                      className={[
-                        "inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer",
-                        selected
-                          ? "bg-ink text-surface"
-                          : "bg-surface text-ink shadow-card-sm hover:bg-surface-sage",
-                      ].join(" ")}
-                    >
-                      {acc.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {state.formError ? (
               <div
                 role="alert"
@@ -164,7 +127,7 @@ export function MasukForm({ nextPath }: { nextPath?: string }) {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="pak.slamet@pujon.id"
+                    placeholder="nama@email.com"
                     aria-invalid={Boolean(state.fieldErrors?.email)}
                     className="min-h-12 w-full rounded-full bg-surface-soft pr-4 pl-11 text-sm font-medium text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                   />
@@ -230,16 +193,7 @@ export function MasukForm({ nextPath }: { nextPath?: string }) {
               <span className="h-px flex-1 bg-divider" />
             </div>
 
-            <form action={googleAuthAction}>
-              <input type="hidden" name="mode" value="masuk" />
-              {nextPath ? (
-                <input type="hidden" name="next" value={nextPath} />
-              ) : null}
-              <Button type="submit" variant="secondary" size="lg" fullWidth>
-                <GoogleIcon className="h-4 w-4" />
-                Masuk dengan Google
-              </Button>
-            </form>
+            <GoogleSignInButton mode="masuk" nextPath={nextPath} />
           </div>
         </section>
       </div>

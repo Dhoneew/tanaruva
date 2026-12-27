@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button, StatusBadge, buttonVariants } from "@/components/ui";
+import { reportError } from "@/lib/telemetry";
 
 interface AuthErrorProps {
   error: Error & { digest?: string };
@@ -11,7 +12,7 @@ interface AuthErrorProps {
 
 export default function AuthError({ error, reset }: AuthErrorProps) {
   useEffect(() => {
-    console.error("[Tanaruva][AuthError]", error);
+    reportError("AuthError", error, { digest: error.digest });
   }, [error]);
 
   return (

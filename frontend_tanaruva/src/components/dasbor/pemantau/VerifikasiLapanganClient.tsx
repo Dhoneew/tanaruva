@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   Button,
@@ -10,56 +11,29 @@ import {
   buttonVariants,
   type ToastVariant,
 } from "@/components/ui";
-import { prosesVerifikasiLapanganAction } from "@/lib/dasbor-actions";
+import { prosesVerifikasiLapanganAction } from "@/lib/actions/pemantau-actions";
 
-interface LaporanVerifikasi {
+export interface LaporanVerifikasi {
   id: string;
-  jenis: "Laporan Lahan" | "Laporan Hama";
+  tipe: "lahan" | "rencana-tanam" | "laporan-hama" | "mitra";
+  jenis: "Laporan Lahan" | "Laporan Hama" | "Rencana Tanam" | "Akun Mitra Serap";
   pengirim: string;
   kecamatan: string;
   ringkasan: string;
   dampakKuota: string;
   prioritas: "Tinggi" | "Normal";
   waktu: string;
+  fotoUrl?: string;
 }
 
-const INITIAL_QUEUE: LaporanVerifikasi[] = [
-  {
-    id: "vrf-01",
-    jenis: "Laporan Lahan",
-    pengirim: "Pak Slamet Widodo · Gapoktan Tani Maju",
-    kecamatan: "Pujon",
-    ringkasan: "Penambahan rencana Bawang Merah 0,35 ha di Lereng Timur Ngroto",
-    dampakKuota: "252,00 -> 252,35 / 300 ha (84,1% Waspada)",
-    prioritas: "Normal",
-    waktu: "20 menit lalu",
-  },
-  {
-    id: "vrf-02",
-    jenis: "Laporan Lahan",
-    pengirim: "Kelompok Tani Subur · Gubugklakah",
-    kecamatan: "Poncokusumo",
-    ringkasan: "Pembaruan luas panen Cabai Rawit 1,20 ha Blok Timur",
-    dampakKuota: "364 / 350 ha (104% Zona Merah · perlu tinjauan)",
-    prioritas: "Tinggi",
-    waktu: "45 menit lalu",
-  },
-  {
-    id: "vrf-03",
-    jenis: "Laporan Hama",
-    pengirim: "Pak Slamet Widodo · Blok A Pandesari",
-    kecamatan: "Pujon",
-    ringkasan: "Eskalasi foto daun kentang indikasi awal Busuk Daun (84%)",
-    dampakKuota: "Kelembapan Pujon 82% · perlu arahan PPL lapangan",
-    prioritas: "Tinggi",
-    waktu: "1 jam lalu",
-  },
-];
-
-export function VerifikasiLapanganClient() {
-  const [queue, setQueue] = React.useState<LaporanVerifikasi[]>(INITIAL_QUEUE);
+export function VerifikasiLapanganClient({
+  initialQueue = [],
+}: {
+  initialQueue?: LaporanVerifikasi[];
+}) {
+  const [queue, setQueue] = React.useState<LaporanVerifikasi[]>(initialQueue);
   const [selectedId, setSelectedId] = React.useState<string | null>(
-    INITIAL_QUEUE[0]?.id ?? null
+    initialQueue[0]?.id ?? null
   );
   const [catatan, setCatatan] = React.useState("");
   const [isPending, startTransition] = React.useTransition();
@@ -70,7 +44,8 @@ export function VerifikasiLapanganClient() {
     description: string;
   }>({ open: false, variant: "success", title: "", description: "" });
 
-  const selected = queue.find((item) => item.id === selectedId) ?? queue[0] ?? null;
+  const selected =
+    queue.find((item) => item.id === selectedId) ?? queue[0] ?? null;
 
   const handleDecision = (keputusan: "setujui" | "revisi" | "tolak") => {
     if (!selected) return;
@@ -78,6 +53,7 @@ export function VerifikasiLapanganClient() {
     startTransition(async () => {
       const res = await prosesVerifikasiLapanganAction({
         laporanId: current.id,
+        tipe: current.tipe,
         keputusan,
         catatanPpl: catatan,
       });
@@ -110,51 +86,27 @@ export function VerifikasiLapanganClient() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink sm:text-[30px]">
-            Verifikasi Lapangan PPL &amp; Laporan Hama
+            Verifikasi Lapangan PPL, Hama &amp; Mitra
           </h1>
           <p className="mt-1 text-sm text-ink-muted tabular-nums">
-            Setiap keputusan langsung menyinkronkan angka luas terverifikasi di
-            Peta Pangan 33 kecamatan.
+            Setiap keputusan langsung menyinkronkan data lahan, kuota wilayah,
+            tindak lanjut hama, dan verifikasi Mitra Serap di sistem Tanaruva.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {queue.length > 0 ? (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setQueue([])}
-            >
-              Pratinjau Zero-Inbox
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => {
-                setQueue(INITIAL_QUEUE);
-                setSelectedId(INITIAL_QUEUE[0].id);
-              }}
-            >
-              Muat Ulang Contoh Antrean
-            </Button>
-          )}
         </div>
       </div>
 
-      {/* Zero-Inbox Empty State (Board 13089 FigCraft) */}
       {queue.length === 0 ? (
         <section className="flex max-w-xl flex-col items-start gap-4 rounded-[24px] bg-surface p-8 shadow-card">
           <IconVerifikasiLapangan size={48} />
           <StatusBadge tone="aman" size="sm">
-            ZERO-INBOX · PEMANTAU PPL
+            ANTREAN BERSIH · PEMANTAU PPL
           </StatusBadge>
           <h2 className="font-display text-2xl font-bold text-ink">
             Semua Laporan Sudah Diverifikasi
           </h2>
           <p className="text-sm leading-relaxed text-ink-muted">
-            Tidak ada antrean laporan lahan atau hama yang menunggu di 33
-            kecamatan. Peta Pangan mencerminkan data lapangan terkini.
+            Tidak ada antrean laporan lahan, rencana tanam, foto daun, atau
+            akun mitra yang menunggu di 33 kecamatan.
           </p>
           <Link
             href="/dasbor/pemantau/peta"
@@ -180,7 +132,7 @@ export function VerifikasiLapanganClient() {
               const active = selected?.id === item.id;
               return (
                 <button
-                  key={item.id}
+                  key={`${item.tipe}-${item.id}`}
                   type="button"
                   onClick={() => setSelectedId(item.id)}
                   className={[
@@ -193,13 +145,19 @@ export function VerifikasiLapanganClient() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <StatusBadge
-                        tone={item.prioritas === "Tinggi" ? "penuh" : "aman"}
+                        tone={
+                          item.prioritas === "Tinggi"
+                            ? "penuh"
+                            : item.tipe === "mitra"
+                            ? "waspada"
+                            : "aman"
+                        }
                         size="sm"
                       >
                         {item.jenis}
                       </StatusBadge>
                       <span className="text-xs font-bold text-ink">
-                        Kec. {item.kecamatan}
+                        {item.kecamatan}
                       </span>
                     </div>
                     <span className="text-xs text-ink-muted">{item.waktu}</span>
@@ -208,7 +166,7 @@ export function VerifikasiLapanganClient() {
                   <p className="text-sm font-bold text-ink">{item.ringkasan}</p>
                   <p className="text-xs text-ink-muted">{item.pengirim}</p>
                   <p className="text-xs font-semibold text-forest tabular-nums">
-                    Dampak kuota: {item.dampakKuota}
+                    {item.dampakKuota}
                   </p>
                 </button>
               );
@@ -225,16 +183,32 @@ export function VerifikasiLapanganClient() {
                 {selected.ringkasan}
               </h2>
 
+              {selected.fotoUrl ? (
+                <div className="relative h-44 w-full overflow-hidden rounded-[16px] bg-surface-soft">
+                  <Image
+                    src={selected.fotoUrl}
+                    alt={`Foto laporan hama ${selected.ringkasan}`}
+                    fill
+                    unoptimized
+                    sizes="(max-width: 1024px) 100vw, 420px"
+                    className="object-cover"
+                  />
+                </div>
+              ) : null}
+
               <div className="flex flex-col gap-1.5 rounded-[14px] bg-surface-soft p-4 text-xs">
                 <p className="font-bold text-ink">{selected.pengirim}</p>
-                <p className="text-ink-muted">Wilayah: Kec. {selected.kecamatan}</p>
+                <p className="text-ink-muted">Wilayah: {selected.kecamatan}</p>
                 <p className="font-semibold text-forest tabular-nums">
                   {selected.dampakKuota}
                 </p>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="ppl-catatan" className="text-xs font-bold text-ink">
+                <label
+                  htmlFor="ppl-catatan"
+                  className="text-xs font-bold text-ink"
+                >
                   Catatan PPL (wajib min. 10 karakter bila revisi/tolak)
                 </label>
                 <textarea
@@ -242,12 +216,11 @@ export function VerifikasiLapanganClient() {
                   rows={3}
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
-                  placeholder="Contoh: Koordinat petak sudah cocok dengan kunjungan lapangan blok Pandesari."
+                  placeholder="Contoh: Koordinat petak dan kondisi tanaman telah diverifikasi lapangan."
                   className="rounded-[14px] bg-surface-soft p-3.5 text-sm text-ink placeholder:text-ink-muted focus:outline-2 focus:outline-forest"
                 />
               </div>
 
-              {/* 1 CTA Primer (Setujui) + 2 Sekunder (Minta Revisi, Tolak) */}
               <div className="flex flex-col gap-2.5 pt-1">
                 <Button
                   variant="primary"
@@ -256,7 +229,11 @@ export function VerifikasiLapanganClient() {
                   isLoading={isPending}
                   onClick={() => handleDecision("setujui")}
                 >
-                  Setujui &amp; Perbarui Peta Pangan
+                  {selected.tipe === "mitra"
+                    ? "Verifikasi Akun Mitra Serap"
+                    : selected.tipe === "laporan-hama"
+                    ? "Catat & Konfirmasi Tindak Lanjut PPL"
+                    : "Setujui & Perbarui Peta Pangan"}
                 </Button>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Button

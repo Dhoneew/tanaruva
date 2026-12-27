@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button, StatusBadge, buttonVariants } from "@/components/ui";
+import { reportError } from "@/lib/telemetry";
 
 interface RouteErrorProps {
   error: Error & { digest?: string };
@@ -11,7 +12,7 @@ interface RouteErrorProps {
 
 export default function PublicError({ error, reset }: RouteErrorProps) {
   useEffect(() => {
-    console.error("[Tanaruva][PublicError]", error);
+    reportError("PublicError", error, { digest: error.digest });
   }, [error]);
 
   return (

@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 /**
- * Validasi Unggah Foto Daun & Bukti Lapangan + Pola Presigned URL
- * Selaras dengan aturan Board 13089:
+ * Validasi Unggah Foto Daun & Bukti Lapangan + Pola Presigned URL (Modul 3)
  * - MIME yang diizinkan: image/jpeg, image/png, image/webp
  * - Ukuran maksimal: 5 MB
+ * - BFF Next.js (/api/uploads/*) meneruskan JWT HttpOnly ke backend Express,
+ *   lalu browser mengunggah biner langsung ke Supabase Storage via XHR PUT.
  */
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -36,19 +37,38 @@ export const presignedUploadRequestSchema = z.object({
   category: z.enum(["foto_daun", "bukti_lahan", "profil_organisasi"]),
 });
 
-export type PresignedUploadRequest = z.infer<typeof presignedUploadRequestSchema>;
+export type PresignedUploadRequest = z.infer<
+  typeof presignedUploadRequestSchema
+>;
+
+export type UploadStorageMode = "s3_presigned" | "local_simulation";
 
 export interface PresignedUploadResponse {
+  fileId: string;
   uploadUrl: string;
   objectKey: string;
   publicPreviewUrl: string;
   expiresInSeconds: number;
-  isMock: boolean;
+  mode: UploadStorageMode;
+  requiredHeaders?: Record<string, string>;
+}
+
+export interface ConfirmUploadResponse {
+  fileId: string;
+  objectKey: string;
+  sizeBytes: number;
+  publicPreviewUrl: string;
+  status: "ready";
 }
 
 export interface FileValidationResult {
   valid: boolean;
   error?: string;
+}
+
+export interface UploadProgressOptions {
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
 }
 
 /**
@@ -83,81 +103,216 @@ export function validateImageFile(file: File): FileValidationResult {
 }
 
 /**
- * Meminta Presigned URL unggahan ke API backend (atau fallback mock lokal
- * selama frontend berjalan mandiri sebelum backend terhubung).
+ * 1. Meminta Presigned URL unggahan ke BFF Next.js (/api/uploads/presign)
+ *    yang meneruskan Bearer JWT secara aman ke backend Tanaruva.
  */
 export async function requestPresignedUploadUrl(
   payload: PresignedUploadRequest
 ): Promise<PresignedUploadResponse> {
   const parsed = presignedUploadRequestSchema.safeParse(payload);
   if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message ?? "Data berkas tidak valid.");
+    throw new Error(
+      parsed.error.issues[0]?.message ?? "Data berkas tidak valid."
+    );
   }
 
-  const endpoint = process.env.NEXT_PUBLIC_UPLOAD_SIGN_ENDPOINT;
-  if (endpoint) {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(parsed.data),
-    });
+  const response = await fetch("/api/uploads/presign", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(parsed.data),
+  });
 
-    if (!response.ok) {
-      throw new Error("Gagal menyiapkan tautan unggah aman. Coba beberapa saat lagi.");
+  const json = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    message?: string;
+    data?: PresignedUploadResponse;
+  } | null;
+
+  if (!response.ok || !json?.success || !json.data) {
+    throw new Error(
+      json?.message ??
+        "Gagal menyiapkan tautan unggah aman. Pastikan sesi Anda masih aktif."
+    );
+  }
+
+  return json.data;
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Unggahan dibatalkan.", "AbortError"));
+      return;
     }
-
-    const data = (await response.json()) as Omit<PresignedUploadResponse, "isMock">;
-    return { ...data, isMock: false };
-  }
-
-  // Fallback mock presigned URL (aman untuk pengujian UI Fase 1–5 sebelum backend siap)
-  const sanitized = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const objectKey = `tanaruva/${parsed.data.category}/${Date.now()}-${sanitized}`;
-
-  return {
-    uploadUrl: `https://storage.tanaruva.local/presigned/${objectKey}`,
-    objectKey,
-    publicPreviewUrl: `/images/tanaruva-logo.png`,
-    expiresInSeconds: 300,
-    isMock: true,
-  };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Unggahan dibatalkan.", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 /**
- * Mengunggah berkas langsung ke Object Storage menggunakan Presigned PUT URL.
+ * 2. Mengunggah berkas langsung dari browser ke Supabase Storage S3 via XHR PUT
+ *    dengan dukungan progress bar real-time (xhr.upload.onprogress) & AbortSignal.
  */
 export async function uploadFileToPresignedUrl(
   file: File,
-  presigned: PresignedUploadResponse
-): Promise<{ objectKey: string; previewUrl: string }> {
+  presigned: PresignedUploadResponse,
+  options?: UploadProgressOptions
+): Promise<{
+  fileId: string;
+  objectKey: string;
+  previewUrl: string;
+  mode: UploadStorageMode;
+  isBlobPreview: boolean;
+}> {
   const check = validateImageFile(file);
   if (!check.valid) {
     throw new Error(check.error);
   }
 
-  if (presigned.isMock) {
+  const { onProgress, signal } = options ?? {};
+
+  if (presigned.mode === "local_simulation") {
+    onProgress?.(35);
+    await sleepAbortable(140, signal);
+    onProgress?.(78);
+    await sleepAbortable(140, signal);
+    onProgress?.(100);
+
     const localPreviewUrl =
-      typeof URL !== "undefined" ? URL.createObjectURL(file) : presigned.publicPreviewUrl;
+      typeof URL !== "undefined"
+        ? URL.createObjectURL(file)
+        : presigned.publicPreviewUrl;
+
     return {
+      fileId: presigned.fileId,
       objectKey: presigned.objectKey,
       previewUrl: localPreviewUrl,
+      mode: "local_simulation",
+      isBlobPreview: localPreviewUrl.startsWith("blob:"),
     };
   }
 
-  const uploadResponse = await fetch(presigned.uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": file.type,
-    },
-    body: file,
+  await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Unggahan dibatalkan.", "AbortError"));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", presigned.uploadUrl);
+    xhr.setRequestHeader(
+      "Content-Type",
+      presigned.requiredHeaders?.["Content-Type"] ?? file.type
+    );
+
+    const onAbort = () => {
+      xhr.abort();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(
+          100,
+          Math.max(1, Math.round((event.loaded / event.total) * 100))
+        );
+        onProgress?.(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      signal?.removeEventListener("abort", onAbort);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(
+          new Error(
+            `Cloud Storage menolak unggahan (HTTP ${xhr.status}). Periksa kebijakan bucket atau koneksi Anda.`
+          )
+        );
+      }
+    };
+
+    xhr.onerror = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(
+        new Error(
+          "Koneksi ke Cloud Storage terputus saat mengunggah gambar. Coba beberapa saat lagi."
+        )
+      );
+    };
+
+    xhr.onabort = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(new DOMException("Unggahan dibatalkan oleh pengguna.", "AbortError"));
+    };
+
+    xhr.send(file);
   });
 
-  if (!uploadResponse.ok) {
-    throw new Error("Gagal mengunggah gambar ke penyimpanan. Periksa koneksi Anda.");
-  }
-
   return {
+    fileId: presigned.fileId,
     objectKey: presigned.objectKey,
     previewUrl: presigned.publicPreviewUrl,
+    mode: "s3_presigned",
+    isBlobPreview: false,
   };
+}
+
+/**
+ * 3. Konfirmasi pasca-upload: backend memverifikasi ukuran aktual via HeadObject
+ *    dan menandai metadata berkas menjadi status "ready".
+ */
+export async function confirmUploadedFile(
+  fileId: string
+): Promise<ConfirmUploadResponse> {
+  const response = await fetch(`/api/uploads/${fileId}/confirm`, {
+    method: "POST",
+    credentials: "same-origin",
+  });
+
+  const json = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    message?: string;
+    data?: ConfirmUploadResponse;
+  } | null;
+
+  if (!response.ok || !json?.success || !json.data) {
+    throw new Error(
+      json?.message ?? "Gagal memverifikasi berkas unggahan di server."
+    );
+  }
+
+  return json.data;
+}
+
+/**
+ * 4. Penghapusan anti-file yatim: backend menghapus objek di Supabase Storage
+ *    lebih dulu, lalu menghapus baris metadata di database.
+ */
+export async function deleteUploadedFile(fileId: string): Promise<void> {
+  const response = await fetch(`/api/uploads/${fileId}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+
+  const json = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    message?: string;
+  } | null;
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.message ?? "Gagal menghapus berkas foto dari penyimpanan."
+    );
+  }
 }
