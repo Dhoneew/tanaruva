@@ -1,4 +1,7 @@
+import dns from "node:dns";
 import cors from "cors";
+
+dns.setDefaultResultOrder("ipv4first");
 import express, { type Express } from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
@@ -112,3 +115,5 @@ export function createApp(): Express {
 }
 
 export const app = createApp();
+
+export default app;
