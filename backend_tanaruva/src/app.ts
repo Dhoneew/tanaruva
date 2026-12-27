@@ -79,7 +79,19 @@ export function createApp(): Express {
   // 5. Parser JSON dengan batas aman
   app.use(express.json({ limit: "1mb" }));
 
-  // 6. Endpoint kesehatan sistem & koneksi database (P15)
+  // 6. Endpoint root informasi & kesehatan sistem + koneksi database (P15)
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "Tanaruva Backend REST API aktif.",
+      data: {
+        service: "tanaruva-backend",
+        health: "/health",
+        publicSummary: "/api/peta-pangan/ringkasan",
+      },
+    });
+  });
+
   app.get("/health", healthController);
 
   // 7. Seluruh modular router API Tanaruva
