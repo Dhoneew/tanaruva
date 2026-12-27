@@ -4,6 +4,16 @@
 
 **Tanaruva** adalah platform web ekosistem pertanian digital untuk **33 kecamatan di Kabupaten Malang** yang menghubungkan **Petani (Hulu)**, **Mitra Serap (Hilir)**, dan **Pemantau Dinas/PPL (DTPHP)** dalam satu lingkaran data terpadu. Sistem ini membantu mencegah penanaman serempak berlebih melalui simulasi kuota aman wilayah (*Zona Hijau / Kuning / Merah*), mempertemukan kebutuhan pasokan sejak pratanam, memantau neraca pangan antarwilayah, serta menghadirkan asisten agronomi **Jemi AI** dan analisis foto daun tanaman.
 
+## Tautan Demo Live
+
+| Layanan | Tautan Publik | Platform |
+|---|---|---|
+| **Website Utama (Frontend)** | https://tanaruva.vercel.app | Vercel (Next.js 16) |
+| **REST API & Health Check (Backend)** | https://tanaruva-backend.vercel.app/health | Vercel Serverless (Express 5 · `sin1`) |
+| **Database & Object Storage** | PostgreSQL + S3 Presigned Upload | Supabase (`ap-southeast-1` Singapura) |
+
+> Untuk pengujian cepat seluruh peran (Petani, Mitra Serap, dan Pemantau DTPHP) pada situs live maupun lokal, silakan gunakan tabel **[Akun Uji Awal](#akun-uji-awal-hasil-npm-run-dbseed)** di bawah.
+
 ---
 
 ## Fitur Utama
@@ -225,7 +235,7 @@ npm run build         # Build produksi Next.js 16
 | Peta Pangan | `GET /api/peta-pangan/ringkasan`, `/kecamatan`, `/komoditas`, `POST /simulasi-kuota` | Publik |
 | Pustaka Tani | `GET /api/pustaka-tani`, `GET /api/pustaka-tani/:slug`, `POST/PATCH` | Publik / Pemantau |
 | Autentikasi | `POST /api/auth/register`, `/login`, `/google`, `GET /me`, `PATCH /onboarding`, `/profile` | Publik / Auth |
-| Petani | `GET /api/petani/ringkasan`, CRUD `/api/lahan`, `/api/rencana-tanam`, `/api/panen` | Petani |
+| Petani | `GET /api/lahan/ringkasan`, CRUD `/api/lahan`, `/api/rencana-tanam`, `/api/panen` | Petani |
 | Mitra Serap | `GET /api/mitra-serap/ringkasan`, CRUD `/kebutuhan`, `/kesepakatan` | Mitra Serap |
 | Pemantau | `GET /api/pemantau/ringkasan`, `/verifikasi`, `PATCH /kuota-aman/:id`, `/kode-instansi` | Pemantau / Master |
 | Jemi AI & Upload | `POST /api/jemi/rekomendasi`, `/analisis-daun`, `/laporan-hama`, `/api/uploads/presign` | Auth / Petani |
