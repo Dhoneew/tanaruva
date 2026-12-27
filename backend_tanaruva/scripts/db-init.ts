@@ -14,39 +14,56 @@ async function initDatabase(): Promise<void> {
   }
 
   const parsedUrl = new URL(databaseUrl);
+  const host = parsedUrl.hostname.toLowerCase();
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  const sslMode = parsedUrl.searchParams.get("sslmode")?.toLowerCase();
+  const useRemoteSsl = !isLocal && sslMode !== "disable";
   const targetDbName = parsedUrl.pathname.replace(/^\//, "").trim();
 
-  if (!targetDbName || !/^[a-zA-Z0-9_]+$/.test(targetDbName)) {
+  if (!targetDbName || !/^[a-zA-Z0-9_-]+$/.test(targetDbName)) {
     throw new Error(`Nama database tidak valid pada DATABASE_URL: "${targetDbName}"`);
   }
 
-  // 1. Koneksi ke database administratif 'postgres' untuk memastikan DB target sudah ada
-  const adminUrl = new URL(databaseUrl);
-  adminUrl.pathname = "/postgres";
+  // 1. Khusus PostgreSQL lokal, buat DB target otomatis bila belum tersedia.
+  // Pada managed cloud DB (Supabase/Neon/Render), database target sudah disediakan otomatis.
+  if (isLocal) {
+    const adminUrl = new URL(databaseUrl);
+    adminUrl.pathname = "/postgres";
 
-  const adminClient = new Client({ connectionString: adminUrl.toString() });
-  try {
-    await adminClient.connect();
-    const existsResult = await adminClient.query<{ datname: string }>(
-      "SELECT datname FROM pg_database WHERE datname = $1",
-      [targetDbName]
-    );
+    const adminClient = new Client({ connectionString: adminUrl.toString() });
+    try {
+      await adminClient.connect();
+      const existsResult = await adminClient.query<{ datname: string }>(
+        "SELECT datname FROM pg_database WHERE datname = $1",
+        [targetDbName]
+      );
 
-    if (existsResult.rowCount === 0) {
-      await adminClient.query(`CREATE DATABASE "${targetDbName}"`);
-      console.log(`[db:init] Database "${targetDbName}" berhasil dibuat di PostgreSQL.`);
-    } else {
-      console.log(`[db:init] Database "${targetDbName}" sudah tersedia.`);
+      if (existsResult.rowCount === 0) {
+        await adminClient.query(`CREATE DATABASE "${targetDbName}"`);
+        console.log(`[db:init] Database "${targetDbName}" berhasil dibuat di PostgreSQL.`);
+      } else {
+        console.log(`[db:init] Database "${targetDbName}" sudah tersedia.`);
+      }
+    } finally {
+      await adminClient.end();
     }
-  } finally {
-    await adminClient.end();
+  } else {
+    console.log(`[db:init] Mode Cloud PostgreSQL (${host}/${targetDbName}) terdeteksi — melewati CREATE DATABASE.`);
   }
 
   // 2. Jalankan db/schema.sql pada database target
   const schemaPath = path.resolve(__dirname, "../db/schema.sql");
   const schemaSql = fs.readFileSync(schemaPath, "utf-8");
 
-  const targetClient = new Client({ connectionString: databaseUrl });
+  const targetUrl = new URL(databaseUrl);
+  if (useRemoteSsl) {
+    targetUrl.searchParams.delete("sslmode");
+  }
+
+  const targetClient = new Client({
+    connectionString: targetUrl.toString(),
+    ...(useRemoteSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   try {
     await targetClient.connect();
     await targetClient.query(schemaSql);

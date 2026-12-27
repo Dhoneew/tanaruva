@@ -13,14 +13,42 @@ import { logger } from "./logger";
 types.setTypeParser(types.builtins.DATE, (val: string) => val);
 
 /**
+ * Normalisasi konfigurasi koneksi PostgreSQL agar kompatibel dengan database lokal
+ * maupun managed cloud PostgreSQL (Supabase Pooler, Neon, Render Postgres) berbasis TLS/SSL.
+ */
+export function buildPgConnectionConfig(rawUrl: string): {
+  connectionString: string;
+  ssl?: { rejectUnauthorized: false };
+} {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    const sslMode = parsed.searchParams.get("sslmode")?.toLowerCase();
+
+    if (!isLocal && sslMode !== "disable") {
+      parsed.searchParams.delete("sslmode");
+      return {
+        connectionString: parsed.toString(),
+        ssl: { rejectUnauthorized: false },
+      };
+    }
+  } catch {
+    // Biarkan pg menangani URL apa adanya jika gagal di-parse
+  }
+
+  return { connectionString: rawUrl };
+}
+
+/**
  * PostgreSQL Connection Pool (pg.Pool)
  * Seluruh query menggunakan placeholder parameterized ($1, $2, ...) anti SQL Injection.
  */
 export const pool = new Pool({
-  connectionString: env.DATABASE_URL,
+  ...buildPgConnectionConfig(env.DATABASE_URL),
   max: env.DB_POOL_MAX,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 10_000,
 });
 
 pool.on("error", (err) => {

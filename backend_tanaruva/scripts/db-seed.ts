@@ -17,7 +17,19 @@ async function seedDatabase(): Promise<void> {
   const seedPath = path.resolve(__dirname, "../db/seed.sql");
   const seedSql = fs.readFileSync(seedPath, "utf-8");
 
-  const client = new Client({ connectionString: databaseUrl });
+  const parsedUrl = new URL(databaseUrl);
+  const host = parsedUrl.hostname.toLowerCase();
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  const sslMode = parsedUrl.searchParams.get("sslmode")?.toLowerCase();
+  const useRemoteSsl = !isLocal && sslMode !== "disable";
+  if (useRemoteSsl) {
+    parsedUrl.searchParams.delete("sslmode");
+  }
+
+  const client = new Client({
+    connectionString: parsedUrl.toString(),
+    ...(useRemoteSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   try {
     await client.connect();
     await client.query("BEGIN");

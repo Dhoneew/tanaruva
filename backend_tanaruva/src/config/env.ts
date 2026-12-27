@@ -42,7 +42,7 @@ const envSchema = z
     GROQ_API_KEY: z.string().trim().optional().default(""),
     GROQ_MODEL: z.string().trim().optional().default("openai/gpt-oss-120b"),
     GEMINI_API_KEY: z.string().trim().optional().default(""),
-    GEMINI_MODEL: z.string().trim().optional().default("gemini-3.5-flash-lite"),
+    GEMINI_MODEL: z.string().trim().optional().default("gemini-2.5-flash"),
     PEMANTAU_MASTER_EMAILS: z.string().trim().optional().default(""),
   })
   .superRefine((data, ctx) => {
